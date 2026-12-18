@@ -7,4 +7,3 @@
 5. **Contention (5 min)** Two reviewers see v2. The winner locks, updates to v3 and appends history. The loser sees v3 after waiting and gets 409. A failed history insert rolls back the update. Explain why embedded tests alone cannot demonstrate concurrent JWT requests.
 6. **AI (4 min)** A prompt cannot enforce truth. Narrow input, strict schema, independent validation, no tools and explicit human review reduce exposure. Explain timeout, fixed hourly credits and manual recovery.
 7. **Scaling (4 min)** Discuss count queries, offset drift during concurrent writes, title substring scans, latest 100 events and single organization. Consider an aggregate RPC, cursor pagination, trigram index, tenant-aware policies and stronger per-account abuse monitoring.
-

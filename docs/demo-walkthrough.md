@@ -8,4 +8,3 @@ Use two clean browser profiles, synthetic data and a private password manager. H
 - 2:15 Refresh Creator, inspect the decision and timeline. Save and cancel a second draft. Show its absence from Reviewer search.
 - 3:00 Show a rejected status injection, the SQL lock and actual passing race and RLS test output. Show only sanitized results.
 - 4:00 Show the verified live address and public README. Upload the recording and verify playback signed out.
-

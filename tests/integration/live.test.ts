@@ -1,9 +1,9 @@
 import { test, expect } from "vitest";
 import { request } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { loadEnvFile } from "node:process";
-loadEnvFile(".env.test");
-const env = process.env;
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+const env = parseEnv(readFileSync(".env.test", "utf8"));
 const origin = env.APP_URL!;
 async function account(prefix: string) {
   const client = await request.newContext({
