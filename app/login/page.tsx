@@ -1,4 +1,4 @@
-import Workspace from "../workspace";
+import Access from "../access";
 export default function Login() {
-  return <Workspace login />;
+  return <Access />;
 }

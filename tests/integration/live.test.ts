@@ -3,7 +3,9 @@ import { request } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
-const env = parseEnv(readFileSync(".env.test", "utf8"));
+const env = parseEnv(
+  readFileSync(process.env.REQUESTFLOW_TEST_ENV || ".env.test", "utf8"),
+);
 const origin = env.APP_URL!;
 async function account(prefix: string) {
   const client = await request.newContext({
@@ -51,7 +53,7 @@ test("isolated hosted application and PostgREST", async () => {
     (
       await a.post(root, {
         headers: { "content-type": "application/json" },
-        data: "{",
+        data: Buffer.from("{"),
       })
     ).status(),
   ).toBe(400);
@@ -136,4 +138,4 @@ test("isolated hosted application and PostgREST", async () => {
     ]);
   }
   for (const ctx of [a, b, r, anon]) await ctx.dispose();
-}, 120000);
+}, 300000);

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useRef } from "react";
@@ -25,7 +25,6 @@ import {
   ClipboardCheck,
   Plus,
   LogOut,
-  ArrowRight,
   Sparkles,
   Search,
   ChevronRight,
@@ -84,12 +83,6 @@ const pendingMessages = {
   cancelled: "Cancelling request…",
   draft: "Saving draft…",
 };
-function notifyAuthChange() {
-  if (typeof BroadcastChannel === "undefined") return;
-  const channel = new BroadcastChannel("requestflow-auth");
-  channel.postMessage("changed");
-  channel.close();
-}
 const icons = {
   draft: FilePenLine,
   submitted: Send,
@@ -115,7 +108,7 @@ const brand = (
     RequestFlow
   </strong>
 );
-export default function Workspace({ login = false }: { login?: boolean }) {
+export default function Workspace() {
   const router = useRouter();
   const authChannel = useRef<BroadcastChannel | null>(null);
   // This snapshot belongs only to this mounted, authenticated workspace.
@@ -211,7 +204,6 @@ export default function Workspace({ login = false }: { login?: boolean }) {
     setQ(term);
   }
   useEffect(() => {
-    if (login) return;
     const restore = (e: PageTransitionEvent) => {
       if (e.persisted) location.reload();
     };
@@ -230,7 +222,7 @@ export default function Workspace({ login = false }: { login?: boolean }) {
     };
     // Initial session determines the queue once per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [login]);
+  }, []);
   async function detail(id: string) {
     const path = "requests/" + id;
     const item = await api(path + "?include=history");
@@ -338,8 +330,8 @@ export default function Workspace({ login = false }: { login?: boolean }) {
     if (pending) dialog.current?.showModal();
   }, [pending]);
   useEffect(() => {
-    if (!login) heading.current?.focus();
-  }, [editing, row?.id, login]);
+    heading.current?.focus();
+  }, [editing, row?.id]);
   const warning = error && (
     <div className="notice failure" role="alert">
       <AlertCircle />
@@ -353,47 +345,6 @@ export default function Workspace({ login = false }: { login?: boolean }) {
       </button>
     </div>
   );
-  if (login)
-    return (
-      <main className="login">
-        <form
-          className="panel"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const data = Object.fromEntries(new FormData(e.currentTarget));
-            run(async () => {
-              await api("login", data);
-              notifyAuthChange();
-              router.replace("/");
-            });
-          }}
-        >
-          <Link className="home" prefetch={false} href="/">
-            {brand}
-          </Link>
-          <h1>Sign in</h1>
-          <p>Use your assigned workspace credentials.</p>
-          <label>
-            Email
-            <input type="email" name="email" required autoComplete="email" />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              name="password"
-              required
-              autoComplete="current-password"
-            />
-          </label>
-          {warning}
-          <button disabled={busy} className="primary">
-            {busy ? "Signing in…" : "Sign in"}
-            <ArrowRight />
-          </button>
-        </form>
-      </main>
-    );
   const all = Object.values(counts).reduce((sum, n) => sum + n, 0);
   const filtered = !!q || !!status;
   const reset = () => {

@@ -21,6 +21,7 @@ type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      registration_ready: { Args: Record<never, never>; Returns: boolean };
       write_request: {
         Args: {
           op: string;

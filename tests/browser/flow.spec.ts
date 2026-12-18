@@ -8,7 +8,9 @@ test("mobile creator and reviewer lifecycle", async ({ page }) => {
   async function login(role: string) {
     await page.goto("/login");
     await page.getByLabel("Email").fill(process.env[role + "_EMAIL"]!);
-    await page.getByLabel("Password").fill(process.env[role + "_PASSWORD"]!);
+    await page
+      .getByLabel("Password", { exact: true })
+      .fill(process.env[role + "_PASSWORD"]!);
     await click("Sign in");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       role === "CREATOR" ? "My requests" : "Review queue",
@@ -71,10 +73,10 @@ test("mobile creator and reviewer lifecycle", async ({ page }) => {
   await login("CREATOR");
   await page.reload();
   await page.getByText(title).click();
-  await expect(page.locator("span.approved")).toBeVisible();
+  await expect(page.locator(".detail .badge.approved")).toBeVisible();
   await logo.click();
   await create();
   await click("Cancel request");
   await click("Confirm cancel request");
-  await expect(page.locator("span.cancelled")).toBeVisible();
+  await expect(page.locator(".detail .badge.cancelled")).toBeVisible();
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { register } from "../../../lib/registration";
 import { connect, identity, readProfile, unwrap } from "../../../lib/db";
 import { Fault, extract } from "../../../lib/domain";
 import { dashboard, requests, stats } from "../../../lib/service";
@@ -49,6 +50,10 @@ async function handle(
       return reply({ data: { ok: true } });
     const input = method === "GET" ? undefined : await read(req);
     const db = await connect();
+    if (key === "register" && post) {
+      const data = await register(db, input, req);
+      return reply({ data }, data.state === "pending" ? 202 : 201);
+    }
     if (key === "login" && post) {
       const credentials = z
         .strictObject({
@@ -61,7 +66,11 @@ async function handle(
         throw new Fault(
           error.status === 429 ? 429 : 401,
           "LOGIN",
-          "Unable to sign in. Check credentials or try again later.",
+          error.status === 429
+            ? "Too many sign-in attempts. Try again later."
+            : error.code === "email_not_confirmed"
+              ? "Confirm your email before signing in."
+              : "Email or password is incorrect. Please try again.",
         );
       // This identity came directly from the Auth server in this request.
       return reply({ data: await readProfile(db, data.user.id) });
