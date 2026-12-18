@@ -1,0 +1,156 @@
+@import "tailwindcss";
+body {
+  background: #f5f7fc;
+  color: #17223d;
+  font:
+    15px/1.55 Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+header {
+  background: white;
+  border-bottom: 1px solid #e1e6f1;
+}
+nav {
+  max-width: 72rem;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  padding: 16px;
+  gap: 14px;
+}
+h1 {
+  font-size: clamp(23px, 3vw, 32px);
+  letter-spacing: -0.04em;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+h2 {
+  font-weight: bold;
+  margin: 34px 0 12px;
+}
+p,
+small {
+  color: #596681;
+  font-size: 14px;
+}
+.panel,
+button,
+input,
+textarea {
+  background: white;
+  border: 1px solid #dae0ec;
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.panel {
+  padding: clamp(14px, 3vw, 32px);
+  border-radius: 18px;
+  box-shadow: 0 5px 18px #13245106;
+}
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover,
+button[aria-pressed="true"] {
+  border-color: #574be0;
+  background: #efefff;
+  color: #4136bf;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.primary {
+  background: #5143d6;
+  color: white;
+  border-color: #5143d6;
+}
+label {
+  display: block;
+  margin: 18px 0 8px;
+  font-weight: bold;
+}
+input,
+textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+  font-size: 16px;
+}
+.metric {
+  flex-direction: column;
+  align-items: start;
+  text-transform: capitalize;
+  padding: 14px;
+}
+.metric strong {
+  font-size: 26px;
+}
+.entry {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr 115px 190px 20px;
+  border: 0;
+  border-top: 1px solid #ebedf5;
+  border-radius: 0;
+  padding: 18px 6px;
+  text-align: left;
+  justify-items: start;
+}
+span:not(.grow) {
+  display: inline-block;
+  text-transform: capitalize;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: bold;
+  background: #eef1f6;
+  color: #46536c;
+}
+span.submitted:not(.grow) {
+  background: #fff3d6;
+  color: #854900;
+}
+span.approved:not(.grow) {
+  background: #d6faee;
+  color: #046148;
+}
+span.rejected:not(.grow) {
+  background: #ffe5ec;
+  color: #a0203f;
+}
+span.draft:not(.grow) {
+  background: #e6ebff;
+  color: #3849ad;
+}
+@media (max-width: 700px) {
+  .entry {
+    grid-template-columns: 1fr auto;
+  }
+  .entry small {
+    grid-column: 1/3;
+  }
+  .entry svg {
+    display: none;
+  }
+  nav {
+    gap: 6px;
+    font-size: 12px;
+  }
+  button,
+  .metric {
+    padding: 9px;
+    font-size: 12px;
+  }
+  nav strong {
+    font-size: 16px;
+  }
+}
