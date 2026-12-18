@@ -1,10 +1,44 @@
 # RequestFlow
 
-![Local production login in Edge](docs/login.png)
+**Prewise Digital · Full Stack Engineer Assignment**
 
-A single-organization request workspace for Prewise Digital. Creators prepare and track their own requests. Reviewers decide submitted requests. Next.js App Router serves the UI and JSON endpoints in one process. Supabase provides email/password authentication and persistent PostgreSQL. OpenAI optionally prefills a draft.
+![Next.js 16](docs/badges/next.svg) ![TypeScript 5.9](docs/badges/typescript.svg) ![Supabase PostgreSQL](docs/badges/supabase.svg) ![Tailwind CSS 4](docs/badges/tailwind.svg) ![OpenAI structured output](docs/badges/openai.svg)
 
-Public repository, live address and recording are pending verification. Share dedicated synthetic evaluation credentials privately through the approved submission channel. Never publish passwords. Shared accounts see each other's activity.
+RequestFlow helps a team track requests from draft to decision. **Creators** write a request or extract a draft from notes, check the details and submit it. **Reviewers** approve or reject submissions. Both roles can see the history of requests they have permission to read.
+
+[Requirements](#requirements-checklist) · [Setup](#quick-start) · [Architecture](#architecture-and-assumptions) · [API](#http-contract) · [Tests](#verification) · [Deployment](#release)
+
+## Requirements checklist
+
+✅ indicates an implemented feature or a completed check. ❌ indicates an outstanding deliverable or a check that still needs to run. Implementation and hosted verification are tracked separately.
+
+| Requirement | Status | Functionality and evidence |
+| --- | :---: | --- |
+| Next.js App Router and strict TypeScript | ✅ | [Route handlers](app/api/%5B...path%5D/route.ts) serve the UI's JSON API in the same application. |
+| Creator and Reviewer authentication | ✅ | [Supabase SSR](lib/db.ts) verifies the user and reads the assigned role from a protected profile. |
+| Persistent PostgreSQL storage | ✅ | The [migration](supabase/migrations/202612180001_flow.sql) defines tables, constraints, indexes, access policies and transactional writes. |
+| Create and edit drafts | ✅ | Creators can save a title and description and edit their own drafts. Both fields are required. |
+| Submit and cancel | ✅ | Owners can submit drafts and cancel drafts or submitted requests. |
+| Approve and reject | ✅ | Reviewers can decide submitted requests only. [Workflow rules](lib/domain.ts) define all five permitted transitions. |
+| Ownership and data isolation | ✅ | Creators see their own requests. Reviewers see only requests that were submitted at least once. |
+| Retrieval and validation | ✅ | [Request service](lib/service.ts) supports list, detail and history. Strict Zod schemas reject invalid fields and protected properties. |
+| Responsive dashboards | ✅ | [Workspace](app/workspace.tsx) includes role-specific actions, counts, status filters, title search and pagination. |
+| Structured LLM extraction | ✅ | The [OpenAI adapter](lib/ai.ts) validates title and description. Users review the result before saving or enter fields manually. |
+| Audit history and conflicting decisions | ✅ | PostgreSQL records each successful change atomically. Both [concurrency tests](scripts/race.mjs) passed locally. |
+| Local quality checks | ✅ | Lint, typecheck, production build, seven Vitest tests and three login layout checks passed. |
+| Public repository and setup guide | ✅ | [GitHub repository](https://github.com/PriyanshuSingh10114/PrewiseDigital-FullStack), commit history, setup instructions and [environment template](.env.example). |
+| Hosted Supabase verification | ❌ | Run [integration tests](tests/integration/live.test.ts) with isolated accounts and real JWTs. |
+| Authenticated browser walkthrough | ❌ | Run the [mobile lifecycle test](tests/browser/flow.spec.ts) across both roles. |
+| Live AI verification | ❌ | Confirm extraction with a real provider key and verify that nothing is saved automatically. |
+| Live deployment | ❌ | Publish the app and verify access, persistence and both roles in a clean browser. |
+| Recorded demo and submission | ❌ | Follow the [recording guide](docs/demo-walkthrough.md), verify playback and submit the links. |
+
+<details>
+<summary>Preview the sign-in screen</summary>
+
+![RequestFlow sign-in screen from the local production build](docs/login.png)
+
+</details>
 
 ## Quick start
 
@@ -73,7 +107,10 @@ Extraction is an assistive interpretation of the email requirement. It sends onl
 
 ## Release
 
-Review tracked files and run `git status --short`. With an approved empty public GitHub repository run `git remote add origin https://github.com/OWNER/REPOSITORY.git` then `git push -u origin main`. Verify signed-out README access. Import main into Vercel using the Next.js preset and Node 22. Set only the five runtime variables above for production, using the final HTTPS origin. Update Supabase Auth Site URL and redeploy after configuration changes. Never upload seed or test credentials. Keep separate preview and production projects.
+1. Review tracked files with `git status --short` and run the [local checks](#verification).
+2. Import the repository's `main` branch into Vercel using the Next.js preset and Node 22.
+3. Configure only the five runtime variables from [Quick start](#quick-start). Set `APP_URL` and the Supabase Auth Site URL to the final HTTPS origin. Redeploy after configuration changes.
+4. Keep preview and production projects separate. Never upload seed or test secrets. Share dedicated synthetic evaluation credentials privately. Anyone using a shared account can see its activity.
 
 Verify without platform login in a clean browser. Check health, anonymous redirect, both roles, private drafts, extraction, submission, cancellation, review, refresh, invalid transitions, direct forbidden requests and mobile layout. If origin fails, compare protocol, host and port exactly. If login fails, check confirmed users and profiles. For extraction errors check provider access, model and quota. Roll back the Vercel revision if smoke checks fail and preserve database records.
 

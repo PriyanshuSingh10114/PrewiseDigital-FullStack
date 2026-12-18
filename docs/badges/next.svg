@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="24" role="img" aria-label="Next.js 16">
+  <title>Next.js 16</title>
+  <rect width="96" height="24" rx="5" fill="171717"/>
+  <path fill="#293346" d="M5 0H62V24H5Q0 24 0 19V5Q0 0 5 0Z"/>
+  <g fill="white" font-family="Verdana, sans-serif" font-size="12" text-anchor="middle">
+    <text x="31" y="16">Next.js</text>
+    <text x="79" y="16">16</text>
+  </g>
+</svg>

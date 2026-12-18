@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="124" height="24" role="img" aria-label="TypeScript 5.9">
+  <title>TypeScript 5.9</title>
+  <rect width="124" height="24" rx="5" fill="2465a8"/>
+  <path fill="#293346" d="M5 0H86V24H5Q0 24 0 19V5Q0 0 5 0Z"/>
+  <g fill="white" font-family="Verdana, sans-serif" font-size="12" text-anchor="middle">
+    <text x="43" y="16">TypeScript</text>
+    <text x="105" y="16">5.9</text>
+  </g>
+</svg>
