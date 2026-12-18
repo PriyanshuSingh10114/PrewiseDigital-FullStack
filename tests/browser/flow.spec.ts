@@ -1,0 +1,52 @@
+import { test, expect } from "@playwright/test";
+test("mobile creator and reviewer lifecycle", async ({ page }) => {
+  expect(process.env.ISOLATED_TEST).toBe("yes");
+  await page.setViewportSize({ width: 360, height: 820 });
+  page.on("dialog", (d) => d.accept());
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  async function login(role: string) {
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(process.env[role + "_EMAIL"]!);
+    await page.getByLabel("Password").fill(process.env[role + "_PASSWORD"]!);
+    await click("Sign in");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      role === "CREATOR" ? "My requests" : "Review queue",
+    );
+  }
+  async function logout() {
+    await click("Sign out");
+    await page.waitForURL("**/login");
+  }
+  const title = crypto.randomUUID();
+  async function create() {
+    await click("New request");
+    await page.getByLabel("Title").fill(title);
+    await page.getByLabel("Description").fill("Synthetic");
+    await click("Save draft");
+  }
+  await login("CREATOR");
+  await create();
+  await click("Edit");
+  await page.getByLabel("Description").fill("Edited synthetic");
+  await click("Save draft");
+  await click("Submit");
+  await expect(
+    page.getByText("Submitted", { exact: true }).first(),
+  ).toBeVisible();
+  await logout();
+  await login("REVIEWER");
+  await expect(page.getByText("New request")).toHaveCount(0);
+  await page.getByText(title).click();
+  await expect(page.getByText("Edited synthetic")).toBeVisible();
+  await click("Approve");
+  await logout();
+  await login("CREATOR");
+  await page.reload();
+  await page.getByText(title).click();
+  await expect(page.locator("span.approved")).toBeVisible();
+  await click("← Dashboard");
+  await create();
+  await click("Cancel request");
+  await expect(page.locator("span.cancelled")).toBeVisible();
+});
