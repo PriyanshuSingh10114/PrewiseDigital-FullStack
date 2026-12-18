@@ -7,8 +7,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run tests/unit",
-    "test:integration": "vitest run tests/integration",
+    "test": "vitest run tests/unit --pool=threads",
+    "test:integration": "vitest run tests/integration --pool=threads",
     "test:e2e": "playwright test tests/browser",
     "seed": "node --env-file=.env.seed scripts/seed.mjs"
   },
