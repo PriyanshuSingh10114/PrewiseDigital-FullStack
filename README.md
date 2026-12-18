@@ -50,6 +50,12 @@ All listed requirements are complete. The table maps the assignment brief and re
 | Email | Screen recording | ✅ | [Watch the RequestFlow demo on Loom](https://www.loom.com/share/6c4823f7f93a40aeaa24ac36ec539128) |
 | Email | Final submission | ✅ | The author confirmed submission through the official form. |
 
+### Author confirmations
+
+- [x] I included [setup instructions](#local-setup), [assumptions](#design-assumptions-and-trade-offs) and [design decisions](#architecture) in this README.
+- [x] I confirmed that the production build completed successfully with `npm run build`.
+- [x] I tested the application before deployment using [unit, integration and browser tests](#verification).
+
 ## Screenshots
 
 These screenshots use the running application and synthetic records. Open an image to see the full view.
