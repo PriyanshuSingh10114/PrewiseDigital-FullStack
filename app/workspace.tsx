@@ -1,7 +1,26 @@
-﻿"use client";
-import { useEffect, useState } from "react";
+"use client";
+import { useEffect, useState, useRef } from "react";
 import {
   Layers,
+  ArrowLeft,
+  FilePenLine,
+  FileText,
+  ChevronDown,
+  Save,
+  LoaderCircle,
+  X,
+  CircleCheck,
+  CircleX,
+  Ban,
+  Send,
+  UserRound,
+  ShieldCheck,
+  AlertCircle,
+  Pencil,
+  History,
+  Inbox,
+  SearchX,
+  ClipboardCheck,
   Plus,
   LogOut,
   ArrowRight,
@@ -49,9 +68,28 @@ const labels = {
   cancelled: "Cancel request",
   draft: "Draft",
 };
+const icons = {
+  draft: FilePenLine,
+  submitted: Send,
+  approved: CircleCheck,
+  rejected: CircleX,
+  cancelled: Ban,
+};
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+function Badge({ status }: { status: Status }) {
+  const Icon = icons[status];
+  return (
+    <span className={"badge " + status}>
+      <Icon />
+      {capitalize(status)}
+    </span>
+  );
+}
 const brand = (
-  <strong className="flex gap-2 items-center text-xl tracking-tight">
-    <Layers color="#5444dc" />
+  <strong className="brand">
+    <span>
+      <Layers />
+    </span>
     RequestFlow
   </strong>
 );
@@ -72,8 +110,13 @@ export default function Workspace({ login = false }: { login?: boolean }) {
     [description, setDescription] = useState(""),
     [ai, setAi] = useState(false),
     [text, setText] = useState("");
+  const [success, setSuccess] = useState("");
   const creator = user?.role === "creator";
+  const inFlight = useRef(false);
   async function run(work: () => Promise<void>) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSuccess("");
     setBusy(true);
     setError("");
     try {
@@ -81,6 +124,7 @@ export default function Workspace({ login = false }: { login?: boolean }) {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Please retry");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
@@ -118,11 +162,13 @@ export default function Workspace({ login = false }: { login?: boolean }) {
   }, [login]);
   async function detail(id: string) {
     const path = "requests/" + id;
-    const item = await api(path);
+    const [item, history] = await Promise.all([
+      api(path),
+      api(path + "/history"),
+    ]);
     setRow(item.data);
     setEditing(false);
-    setEvents([]);
-    setEvents((await api(path + "/history")).data);
+    setEvents(history.data);
   }
   function form(item?: Item) {
     setRow(item);
@@ -134,11 +180,6 @@ export default function Workspace({ login = false }: { login?: boolean }) {
     setError("");
   }
   async function save(targetStatus?: Status) {
-    if (
-      targetStatus &&
-      !confirm(labels[targetStatus] + "? This action cannot be undone.")
-    )
-      return;
     await run(async () => {
       const path = "requests/" + row?.id;
       try {
@@ -157,39 +198,65 @@ export default function Workspace({ login = false }: { login?: boolean }) {
         setRow(data);
         setEditing(false);
         setEvents([]);
-        await detail(data.id);
+        setPage(1);
+        setSuccess(
+          targetStatus ? "Request " + targetStatus + "." : "Draft saved.",
+        );
+        try {
+          setEvents((await api("requests/" + data.id + "/history")).data);
+        } catch {
+          throw new Error(
+            "Saved successfully. Reopen this request to refresh its history.",
+          );
+        }
       } catch (e) {
         if (e instanceof Error && "status" in e && e.status === 409 && row) {
           await detail(row.id);
-          await load();
         }
         throw e;
       }
-      await load(status, 1);
     });
   }
+  const [pending, setPending] = useState<Status>();
+  const [search, setSearch] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (pending) dialog.current?.showModal();
+  }, [pending]);
+  useEffect(() => {
+    if (!login) heading.current?.focus();
+  }, [editing, row?.id, login]);
   const warning = error && (
-    <div role="alert" className="my-4 text-red-800">
-      {error} <button onClick={() => location.reload()}>Reload</button>
+    <div className="notice failure" role="alert">
+      <AlertCircle />
+      {error}
+      <button
+        type="button"
+        onClick={() => setError("")}
+        aria-label="Dismiss error"
+      >
+        <X />
+      </button>
     </div>
   );
   if (login)
     return (
-      <main className="grid place-items-center min-h-screen p-5">
+      <main className="login">
         <form
-          className="panel w-full max-w-md"
+          className="panel"
           onSubmit={(e) => {
             e.preventDefault();
-            const values = Object.fromEntries(new FormData(e.currentTarget));
+            const data = Object.fromEntries(new FormData(e.currentTarget));
             run(async () => {
-              await api("login", values);
+              await api("login", data);
               location.replace("/");
             });
           }}
         >
           {brand}
-          <h1 className="mt-8">Sign in</h1>
-          <p>Use the evaluation credentials shared privately.</p>
+          <h1>Sign in</h1>
+          <p>Use your assigned workspace credentials.</p>
           <label>
             Email
             <input type="email" name="email" required autoComplete="email" />
@@ -197,80 +264,154 @@ export default function Workspace({ login = false }: { login?: boolean }) {
           <label>
             Password
             <input
-              name="password"
               type="password"
+              name="password"
               required
               autoComplete="current-password"
             />
           </label>
           {warning}
-          <button disabled={busy} className="primary w-full mt-6">
+          <button disabled={busy} className="primary">
             {busy ? "Signing in…" : "Sign in"}
-            <ArrowRight size={17} />
+            <ArrowRight />
           </button>
         </form>
       </main>
     );
+  const all = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  const filtered = !!q || !!status;
+  const reset = () => {
+    setSearch("");
+    run(() => load("", 1, ""));
+  };
+  const create = (caption = "New request") => (
+    <button
+      className="primary"
+      onClick={() => {
+        form();
+        setSuccess("");
+      }}
+    >
+      <Plus />
+      {caption}
+    </button>
+  );
+  const back = () => {
+    setRow(undefined);
+    setEditing(false);
+    setSearch(q);
+    run(() => load());
+  };
+  const reviewQueue = !creator && status === "submitted";
   return (
     <>
       <header>
         <nav>
           {brand}
-          <span className="grow" />
-          <b className="capitalize">{user?.role}</b>
-          <button
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                await api("logout", {});
-                location.replace("/login");
-              })
-            }
-          >
-            <LogOut size={16} />
-            Sign out
-          </button>
+          <div className="account">
+            {user && (
+              <span className="role">
+                {creator ? <UserRound /> : <ShieldCheck />}
+                {user.role}
+              </span>
+            )}
+            <button
+              disabled={busy}
+              aria-label="Sign out"
+              title="Sign out"
+              onClick={() =>
+                run(async () => {
+                  await api("logout", {});
+                  location.replace("/login");
+                })
+              }
+            >
+              <LogOut />
+              <span>Sign out</span>
+            </button>
+          </div>
         </nav>
       </header>
-      <main className="max-w-6xl mx-auto px-4 py-9">
+      <main className="shell">
+        {busy && (
+          <div className="progress" role="status">
+            <LoaderCircle className="spin" />{" "}
+            {ai && editing ? "Working…" : "Updating workspace…"}
+          </div>
+        )}
         {warning}
-        {busy && <p role="status">Working…</p>}
+        {success && !error && (
+          <div className="notice done" role="status">
+            <CircleCheck />
+            {success}
+            <button
+              aria-label="Dismiss confirmation"
+              onClick={() => setSuccess("")}
+            >
+              <X />
+            </button>
+          </div>
+        )}
+        {!user && error && (
+          <button onClick={() => location.reload()}>Retry</button>
+        )}
         {user && (
-          <fieldset disabled={busy}>
+          <fieldset disabled={busy} aria-busy={busy}>
             {row || editing ? (
               <>
                 <button
-                  onClick={() => {
-                    setRow(undefined);
-                    setEditing(false);
-                    run(() => load());
-                  }}
+                  className="back"
+                  aria-label="← Dashboard"
+                  onClick={back}
                 >
-                  ← Dashboard
+                  <ArrowLeft />
+                  Dashboard
                 </button>
-                <section className="panel mt-5 max-w-3xl mx-auto">
-                  {editing ? (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        save();
-                      }}
-                    >
-                      <h1>{row ? "Edit draft" : "New request"}</h1>
-                      <button type="button" onClick={() => setAi(!ai)}>
-                        <Sparkles size={16} />
-                        {ai ? "Manual entry" : "Extract from text"}
+                {editing ? (
+                  <form
+                    className="panel editor"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      save();
+                    }}
+                  >
+                    <div className="intro">
+                      <span className="tile">
+                        <FilePenLine />
+                      </span>
+                      <div>
+                        <h1 ref={heading} tabIndex={-1}>
+                          {row ? "Edit draft" : "New request"}
+                        </h1>
+                        <p>Save a private draft, then submit it when ready.</p>
+                      </div>
+                    </div>
+                    <div className="assistant">
+                      <button
+                        type="button"
+                        aria-expanded={ai}
+                        onClick={() => setAi(!ai)}
+                      >
+                        <Sparkles />
+                        Extract from text
+                        <ChevronDown className={ai ? "flip" : ""} />
                       </button>
                       {ai && (
-                        <div className="bg-indigo-50 p-4 mt-4 rounded-xl">
+                        <div className="notes">
                           <label>
-                            Request notes (sent to OpenAI)
+                            Request notes
                             <textarea
                               maxLength={6000}
+                              rows={4}
                               value={text}
+                              placeholder="Paste your notes here…"
                               onChange={(e) => setText(e.target.value)}
                             />
                           </label>
+                          <p>
+                            These notes go to OpenAI. Extraction replaces the
+                            fields below. Review both before saving.
+                          </p>
                           <button
                             type="button"
                             disabled={!text.trim()}
@@ -282,198 +423,391 @@ export default function Workspace({ login = false }: { login?: boolean }) {
                                 setTitle(data.title);
                                 setDescription(data.description);
                                 setAi(false);
+                                setSuccess(
+                                  "Fields filled. Review before saving.",
+                                );
                               })
                             }
                           >
-                            Extract and replace fields
+                            <Sparkles />
+                            {busy
+                              ? "Extracting…"
+                              : "Extract and replace fields"}
                           </button>
                         </div>
                       )}
-                      <label>
-                        Title
-                        <input
-                          required
-                          maxLength={120}
-                          value={title}
-                          onChange={(e) => setTitle(e.target.value)}
-                        />
-                      </label>
-                      <label>
-                        Description
-                        <textarea
-                          required
-                          rows={7}
-                          maxLength={5000}
-                          value={description}
-                          onChange={(e) => setDescription(e.target.value)}
-                        />
-                      </label>
-                      <p>
-                        Check both fields before saving. Submission is a
-                        separate step.
-                      </p>
+                    </div>
+                    <label htmlFor="title">Title</label>
+                    <input
+                      id="title"
+                      placeholder="What do you need?"
+                      required
+                      maxLength={120}
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                    />
+                    <label htmlFor="description">Description</label>
+                    <textarea
+                      id="description"
+                      placeholder="Explain the request, why it matters and any timing constraints."
+                      required
+                      rows={7}
+                      maxLength={5000}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                    />
+                    <small className="limit">
+                      {description.length} / 5,000
+                    </small>
+                    <footer>
                       <button
-                        className="primary mt-5"
+                        type="button"
+                        onClick={() => (row ? setEditing(false) : back())}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        className="primary"
                         disabled={!title.trim() || !description.trim()}
                       >
+                        <Save />
                         Save draft
                       </button>
-                    </form>
-                  ) : (
-                    row && (
-                      <>
-                        <span className={row.status}>{row.status}</span>
-                        <h1 className="mt-4">{row.title}</h1>
+                    </footer>
+                  </form>
+                ) : (
+                  row && (
+                    <div className="split">
+                      <article className="panel detail">
+                        <Badge status={row.status} />
+                        <h1 tabIndex={-1} ref={heading}>
+                          {row.title}
+                        </h1>
                         <p>
                           Created {date(row.created_at)} · Version {row.version}
                         </p>
-                        <p className="my-6 whitespace-pre-wrap text-slate-900">
-                          {row.description}
-                        </p>
-                        <div className="flex gap-3 flex-wrap">
-                          {creator && row.status === "draft" && (
-                            <button onClick={() => form(row)}>Edit</button>
-                          )}
-                          {actions(
-                            user.role,
-                            row.status,
-                            row.created_by === user.id,
-                          ).map((s) => (
-                            <button
-                              className={
-                                s === "submitted" || s === "approved"
-                                  ? "primary"
-                                  : ""
-                              }
-                              key={s}
-                              onClick={() => save(s)}
-                            >
-                              {labels[s]}
-                            </button>
-                          ))}
-                        </div>
-                        <h2>Activity · latest 100</h2>
-                        {events.map((e) => (
-                          <div
-                            className="border-t border-slate-100 py-3"
-                            key={e.id}
-                          >
-                            <b className="capitalize">
-                              {e.action === "edit" ? "Edited" : e.to_status}
-                            </b>{" "}
-                            ·{" "}
-                            {e.actor_id === user.id
-                              ? "You"
-                              : e.actor_id === row.created_by
-                                ? "Creator"
-                                : "Reviewer"}
-                            <p>{date(e.created_at)}</p>
-                          </div>
-                        ))}
-                      </>
-                    )
-                  )}
-                </section>
+                        <h2>Description</h2>
+                        <div className="bodycopy">{row.description}</div>
+                        {(row.status === "draft" ||
+                          row.status === "submitted") && (
+                          <footer>
+                            {creator && row.status === "draft" && (
+                              <button
+                                onClick={() => {
+                                  form(row);
+                                  setSuccess("");
+                                }}
+                              >
+                                <Pencil />
+                                Edit
+                              </button>
+                            )}
+                            {actions(
+                              user.role,
+                              row.status,
+                              row.created_by === user.id,
+                            ).map((s) => (
+                              <button
+                                key={s}
+                                className={
+                                  s === "approved" || s === "submitted"
+                                    ? "primary"
+                                    : "danger"
+                                }
+                                onClick={() => setPending(s)}
+                              >
+                                {labels[s]}
+                              </button>
+                            ))}
+                          </footer>
+                        )}
+                      </article>
+                      <aside className="panel history">
+                        <h2>
+                          <History />
+                          Activity history
+                        </h2>
+                        {busy && !events.length && (
+                          <p role="status">Loading activity…</p>
+                        )}
+                        <ol>
+                          {events.map((e) => {
+                            const Icon = icons[e.to_status];
+                            return (
+                              <li key={e.id} className={e.to_status}>
+                                <span className="tile">
+                                  <Icon />
+                                </span>
+                                <div>
+                                  <strong>
+                                    {e.action === "edit"
+                                      ? "Draft edited"
+                                      : e.action === "create"
+                                        ? "Draft created"
+                                        : capitalize(e.to_status)}
+                                  </strong>
+                                  <p>
+                                    {e.actor_id === user.id
+                                      ? "You"
+                                      : e.actor_id === row.created_by
+                                        ? "Creator"
+                                        : "Reviewer"}
+                                  </p>
+                                  <time dateTime={e.created_at}>
+                                    {date(e.created_at)}
+                                  </time>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ol>
+                        {events.length === 100 && (
+                          <p>Showing the latest 100 events.</p>
+                        )}
+                      </aside>
+                    </div>
+                  )
+                )}
               </>
             ) : (
               <>
-                <div className="flex items-center justify-between gap-3">
+                <section className="hero">
                   <div>
-                    <h1>{creator ? "My requests" : "Review queue"}</h1>
+                    <h1 tabIndex={-1} ref={heading}>
+                      {creator ? "My requests" : "Review queue"}
+                    </h1>
                     <p>
                       {creator
-                        ? "Track your requests from draft to decision."
-                        : "Review submissions and revisit past decisions."}
+                        ? "Create requests and track their progress."
+                        : "Review submitted requests and revisit past decisions."}
                     </p>
                   </div>
-                  {creator && (
-                    <button className="primary" onClick={() => form()}>
-                      <Plus size={18} />
-                      New request
-                    </button>
-                  )}
-                </div>
-                <div className="grid grid-cols-3 sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none gap-2 my-7">
-                  {["", ...states.filter((s) => creator || s !== "draft")].map(
-                    (s) => (
+                  {creator && create()}
+                </section>
+                <section
+                  className={"metrics " + (creator ? "" : "review")}
+                  aria-label="Filter by status"
+                >
+                  {(
+                    ["", ...states.filter((s) => creator || s !== "draft")] as (
+                      Status | ""
+                    )[]
+                  ).map((s) => {
+                    const Icon = s ? icons[s] : Layers;
+                    return (
                       <button
                         key={s}
-                        className="metric"
                         aria-pressed={status === s}
+                        className={"metric " + (s || "overall")}
                         onClick={() => run(() => load(s, 1))}
                       >
-                        {s || "Total"}
+                        <span className="tile">
+                          <Icon />
+                        </span>
+                        <span>{s ? capitalize(s) : "Total"}</span>
                         <strong>
-                          {s
-                            ? counts[s]
-                            : Object.values(counts).reduce((a, b) => a + b, 0)}
+                          {Object.keys(counts).length
+                            ? s
+                              ? counts[s]
+                              : all
+                            : "–"}
                         </strong>
                       </button>
-                    ),
-                  )}
-                </div>
-                <section className="panel">
-                  <form
-                    className="flex gap-2 mb-5"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const term = String(
-                        new FormData(e.currentTarget).get("q"),
-                      );
-                      run(() => load(status, 1, term));
-                    }}
-                  >
-                    <input
-                      name="q"
-                      defaultValue={q}
-                      aria-label="Search titles"
-                      maxLength={100}
-                      placeholder="Search titles…"
-                    />
-                    <button>
-                      <Search size={16} />
-                      Search
-                    </button>
-                  </form>
-                  {rows.map((r) => (
-                    <button
-                      className="entry"
-                      key={r.id}
-                      onClick={() => run(() => detail(r.id))}
+                    );
+                  })}
+                </section>
+                <section className="panel records">
+                  <div className="toolbar">
+                    <h2>
+                      {reviewQueue
+                        ? "Awaiting review"
+                        : status
+                          ? capitalize(status) + " requests"
+                          : creator
+                            ? "All requests"
+                            : "All submissions"}
+                    </h2>
+                    <form
+                      role="search"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        run(() => load(status, 1, search.trim()));
+                      }}
                     >
-                      <strong>{r.title}</strong>
-                      <span className={r.status}>{r.status}</span>
-                      <small>{date(r.updated_at)}</small>
-                      <ChevronRight size={16} />
-                    </button>
-                  ))}
-                  {!rows.length && !busy && (
-                    <p className="text-center py-10">
-                      No matching requests. Try another status or search.
-                    </p>
-                  )}
-                  <div className="flex items-center gap-2 mt-4">
-                    <p className="grow">
-                      {total} results · Page {page}
-                    </p>
-                    <button
-                      disabled={page === 1}
-                      onClick={() => run(() => load(status, page - 1))}
-                    >
-                      Previous
-                    </button>
-                    <button
-                      disabled={page * 10 >= total}
-                      onClick={() => run(() => load(status, page + 1))}
-                    >
-                      Next
-                    </button>
+                      <div className="query">
+                        <Search />
+                        <input
+                          type="search"
+                          aria-label="Search titles"
+                          placeholder="Search by title"
+                          maxLength={100}
+                          value={search}
+                          onChange={(e) => setSearch(e.target.value)}
+                        />
+                      </div>
+                      <button>Search</button>
+                    </form>
                   </div>
+                  {q && (
+                    <button
+                      className="chip"
+                      onClick={() => {
+                        setSearch("");
+                        run(() => load(status, 1, ""));
+                      }}
+                    >
+                      Clear “{q}”<X />
+                    </button>
+                  )}
+                  {rows.length ? (
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Request</th>
+                          <th>Status</th>
+                          <th>Last updated</th>
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((r) => (
+                          <tr key={r.id}>
+                            <td>
+                              <button
+                                className="rowlink"
+                                onClick={() => run(() => detail(r.id))}
+                              >
+                                <FileText />
+                                {r.title}
+                              </button>
+                            </td>
+                            <td>
+                              <Badge status={r.status} />
+                            </td>
+                            <td>
+                              <time dateTime={r.updated_at}>
+                                {date(r.updated_at)}
+                              </time>
+                            </td>
+                            <td>
+                              {!creator && r.status === "submitted"
+                                ? "Review"
+                                : creator && r.status === "draft"
+                                  ? "Open draft"
+                                  : "View"}
+                              <ChevronRight />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    !busy &&
+                    !error && (
+                      <div className="empty">
+                        <span className="emptyicon">
+                          {q ? (
+                            <SearchX />
+                          ) : reviewQueue ? (
+                            <ClipboardCheck />
+                          ) : (
+                            <Inbox />
+                          )}
+                        </span>
+                        <h3>
+                          {q
+                            ? "No matching requests"
+                            : reviewQueue
+                              ? "No requests awaiting review"
+                              : status
+                                ? "No " + status + " requests"
+                                : creator
+                                  ? "No requests yet"
+                                  : "No submissions yet"}
+                        </h3>
+                        <p>
+                          {q
+                            ? "Try a different title or clear the filters."
+                            : reviewQueue
+                              ? "New submissions will appear here for your decision."
+                              : status
+                                ? "Choose another status to see more requests."
+                                : creator
+                                  ? "Create your first draft to start tracking a request."
+                                  : "Requests will appear here once creators submit them."}
+                        </p>
+                        {filtered && (all > 0 || q) ? (
+                          <button onClick={reset}>Clear filters</button>
+                        ) : (
+                          creator && create("Create request")
+                        )}
+                      </div>
+                    )
+                  )}
+                  {total > 10 && (
+                    <footer>
+                      <p>
+                        {(page - 1) * 10 + 1}–{Math.min(page * 10, total)} of{" "}
+                        {total}
+                      </p>
+                      <button
+                        disabled={page === 1}
+                        onClick={() => run(() => load(status, page - 1))}
+                      >
+                        Previous
+                      </button>
+                      <button
+                        disabled={page * 10 >= total}
+                        onClick={() => run(() => load(status, page + 1))}
+                      >
+                        Next
+                      </button>
+                    </footer>
+                  )}
                 </section>
               </>
             )}
           </fieldset>
         )}
+        <dialog
+          ref={dialog}
+          aria-labelledby="confirm-title"
+          aria-describedby="confirm-message"
+          onClose={() => setPending(undefined)}
+        >
+          {pending && (
+            <>
+              <h2 id="confirm-title">
+                {labels[pending]}
+                {pending === "cancelled" ? "" : " request"}?
+              </h2>
+              <p id="confirm-message">
+                “{row?.title}”{" "}
+                {pending === "submitted"
+                  ? "will become visible to reviewers. You won’t be able to edit it."
+                  : "will be marked " + pending + ". This decision is final."}
+              </p>
+              <footer>
+                <button autoFocus onClick={() => dialog.current?.close()}>
+                  Go back
+                </button>
+                <button
+                  className={
+                    pending === "cancelled" || pending === "rejected"
+                      ? "destructive"
+                      : "primary"
+                  }
+                  onClick={() => {
+                    dialog.current?.close();
+                    save(pending);
+                  }}
+                >
+                  Confirm {labels[pending].toLowerCase()}
+                </button>
+              </footer>
+            </>
+          )}
+        </dialog>
       </main>
     </>
   );

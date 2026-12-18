@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 test("mobile creator and reviewer lifecycle", async ({ page }) => {
+  test.setTimeout(240000);
   expect(process.env.ISOLATED_TEST).toBe("yes");
   await page.setViewportSize({ width: 360, height: 820 });
-  page.on("dialog", (d) => d.accept());
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
   async function login(role: string) {
@@ -31,6 +31,11 @@ test("mobile creator and reviewer lifecycle", async ({ page }) => {
   await page.getByLabel("Description").fill("Edited synthetic");
   await click("Save draft");
   await click("Submit");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await click("Submit");
+  await click("Confirm submit");
   await expect(
     page.getByText("Submitted", { exact: true }).first(),
   ).toBeVisible();
@@ -40,6 +45,7 @@ test("mobile creator and reviewer lifecycle", async ({ page }) => {
   await page.getByText(title).click();
   await expect(page.getByText("Edited synthetic")).toBeVisible();
   await click("Approve");
+  await click("Confirm approve");
   await logout();
   await login("CREATOR");
   await page.reload();
@@ -48,5 +54,6 @@ test("mobile creator and reviewer lifecycle", async ({ page }) => {
   await click("← Dashboard");
   await create();
   await click("Cancel request");
+  await click("Confirm cancel request");
   await expect(page.locator("span.cancelled")).toBeVisible();
 });
