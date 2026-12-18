@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useEffect, useState } from "react";
 import {
   Layers,
@@ -56,32 +56,32 @@ const brand = (
   </strong>
 );
 export default function Workspace({ login = false }: { login?: boolean }) {
-  const [user, U] = useState<User>(),
-    [rows, R] = useState<Item[]>([]),
-    [counts, C] = useState<Record<string, number>>({}),
-    [total, T] = useState(0);
-  const [row, D] = useState<Item>(),
-    [events, H] = useState<EventRow[]>([]),
-    [editing, E] = useState(false);
-  const [busy, B] = useState(false),
-    [error, F] = useState(""),
-    [status, S] = useState(""),
-    [page, P] = useState(1),
-    [q, Q] = useState("");
-  const [title, A] = useState(""),
-    [description, G] = useState(""),
-    [ai, I] = useState(false),
-    [text, X] = useState("");
+  const [user, setUser] = useState<User>(),
+    [rows, setRows] = useState<Item[]>([]),
+    [counts, setCounts] = useState<Record<string, number>>({}),
+    [total, setTotal] = useState(0);
+  const [row, setRow] = useState<Item>(),
+    [events, setEvents] = useState<EventRow[]>([]),
+    [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [status, setStatus] = useState(""),
+    [page, setPage] = useState(1),
+    [q, setQ] = useState("");
+  const [title, setTitle] = useState(""),
+    [description, setDescription] = useState(""),
+    [ai, setAi] = useState(false),
+    [text, setText] = useState("");
   const creator = user?.role === "creator";
   async function run(work: () => Promise<void>) {
-    B(true);
-    F("");
+    setBusy(true);
+    setError("");
     try {
       await work();
     } catch (e) {
-      F(e instanceof Error ? e.message : "Please retry");
+      setError(e instanceof Error ? e.message : "Please retry");
     } finally {
-      B(false);
+      setBusy(false);
     }
   }
   async function load(filter = status, n = page, term = q) {
@@ -92,12 +92,12 @@ export default function Workspace({ login = false }: { login?: boolean }) {
       api("requests?" + params),
       api("stats"),
     ]);
-    R(list.data);
-    T(list.pagination.total);
-    C(stats.data);
-    S(filter);
-    P(n);
-    Q(term);
+    setRows(list.data);
+    setTotal(list.pagination.total);
+    setCounts(stats.data);
+    setStatus(filter);
+    setPage(n);
+    setQ(term);
   }
   useEffect(() => {
     if (login) return;
@@ -108,7 +108,7 @@ export default function Workspace({ login = false }: { login?: boolean }) {
     void Promise.resolve().then(() =>
       run(async () => {
         const { data } = await api("session");
-        U(data);
+        setUser(data);
         await load(data.role === "reviewer" ? "submitted" : "", 1, "");
       }),
     );
@@ -119,19 +119,19 @@ export default function Workspace({ login = false }: { login?: boolean }) {
   async function detail(id: string) {
     const path = "requests/" + id;
     const item = await api(path);
-    D(item.data);
-    E(false);
-    H([]);
-    H((await api(path + "/history")).data);
+    setRow(item.data);
+    setEditing(false);
+    setEvents([]);
+    setEvents((await api(path + "/history")).data);
   }
   function form(item?: Item) {
-    D(item);
-    A(item?.title || "");
-    G(item?.description || "");
-    I(false);
-    X("");
-    E(true);
-    F("");
+    setRow(item);
+    setTitle(item?.title || "");
+    setDescription(item?.description || "");
+    setAi(false);
+    setText("");
+    setEditing(true);
+    setError("");
   }
   async function save(targetStatus?: Status) {
     if (
@@ -154,9 +154,9 @@ export default function Workspace({ login = false }: { login?: boolean }) {
                 "PATCH",
               )
             : await api("requests", { title, description });
-        D(data);
-        E(false);
-        H([]);
+        setRow(data);
+        setEditing(false);
+        setEvents([]);
         await detail(data.id);
       } catch (e) {
         if (e instanceof Error && "status" in e && e.status === 409 && row) {
@@ -241,8 +241,8 @@ export default function Workspace({ login = false }: { login?: boolean }) {
               <>
                 <button
                   onClick={() => {
-                    D(undefined);
-                    E(false);
+                    setRow(undefined);
+                    setEditing(false);
                     run(() => load());
                   }}
                 >
@@ -257,7 +257,7 @@ export default function Workspace({ login = false }: { login?: boolean }) {
                       }}
                     >
                       <h1>{row ? "Edit draft" : "New request"}</h1>
-                      <button type="button" onClick={() => I(!ai)}>
+                      <button type="button" onClick={() => setAi(!ai)}>
                         <Sparkles size={16} />
                         {ai ? "Manual entry" : "Extract from text"}
                       </button>
@@ -268,7 +268,7 @@ export default function Workspace({ login = false }: { login?: boolean }) {
                             <textarea
                               maxLength={6000}
                               value={text}
-                              onChange={(e) => X(e.target.value)}
+                              onChange={(e) => setText(e.target.value)}
                             />
                           </label>
                           <button
@@ -279,9 +279,9 @@ export default function Workspace({ login = false }: { login?: boolean }) {
                                 const { data } = await api("ai/extract", {
                                   text,
                                 });
-                                A(data.title);
-                                G(data.description);
-                                I(false);
+                                setTitle(data.title);
+                                setDescription(data.description);
+                                setAi(false);
                               })
                             }
                           >
@@ -295,7 +295,7 @@ export default function Workspace({ login = false }: { login?: boolean }) {
                           required
                           maxLength={120}
                           value={title}
-                          onChange={(e) => A(e.target.value)}
+                          onChange={(e) => setTitle(e.target.value)}
                         />
                       </label>
                       <label>
@@ -305,7 +305,7 @@ export default function Workspace({ login = false }: { login?: boolean }) {
                           rows={7}
                           maxLength={5000}
                           value={description}
-                          onChange={(e) => G(e.target.value)}
+                          onChange={(e) => setDescription(e.target.value)}
                         />
                       </label>
                       <p>
@@ -425,6 +425,7 @@ export default function Workspace({ login = false }: { login?: boolean }) {
                   >
                     <input
                       name="q"
+                      defaultValue={q}
                       aria-label="Search titles"
                       maxLength={100}
                       placeholder="Search titles…"

@@ -52,6 +52,53 @@ grant usage on schema auth to authenticated;`);
       db.query("select write_request('edit',$1,2,'x','y')", [rid]),
     ).rejects.toMatchObject({ code: "PT404" });
   }
+  await db.exec("set role anon");
+  await expect(create()).rejects.toMatchObject({ code: "42501" });
+  await login(0);
+  const lifecycle = await create();
+  await db.query("select write_request('edit',$1,1,'Edited','Body')", [
+    lifecycle,
+  ]);
+  await expect(
+    db.query("select write_request('edit',$1,1,'Stale','Body')", [lifecycle]),
+  ).rejects.toMatchObject({ code: "PT409" });
+  await db.query(
+    "select write_request('transition',$1,2,null,null,'submitted')",
+    [lifecycle],
+  );
+  await login(2);
+  const submitted = await db.query<{ submitted_at: Date }>(
+    "select submitted_at from requests where id=$1",
+    [lifecycle],
+  );
+  expect(submitted.rows).toHaveLength(1);
+  await db.query(
+    "select write_request('transition',$1,3,null,null,'approved')",
+    [lifecycle],
+  );
+  await expect(
+    db.query("select write_request('transition',$1,3,null,null,'rejected')", [
+      lifecycle,
+    ]),
+  ).rejects.toMatchObject({ code: "PT409" });
+  await login(0);
+  expect(
+    (
+      await db.query(
+        "select title,status,version,submitted_at from requests where id=$1",
+        [lifecycle],
+      )
+    ).rows,
+  ).toEqual([
+    { ...submitted.rows[0], title: "Edited", status: "approved", version: 4 },
+  ]);
+  expect(
+    (
+      await db.query("select * from request_history where request_id=$1", [
+        lifecycle,
+      ])
+    ).rows,
+  ).toHaveLength(4);
   for (const state of states)
     for (const target of states)
       for (const n of [0, 1, 2]) {

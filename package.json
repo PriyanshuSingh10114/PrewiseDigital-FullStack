@@ -13,28 +13,28 @@
     "seed": "node --env-file=.env.seed scripts/seed.mjs"
   },
   "dependencies": {
-    "next": "latest",
-    "react": "latest",
-    "react-dom": "latest",
-    "@supabase/ssr": "latest",
-    "@supabase/supabase-js": "latest",
-    "lucide-react": "latest",
-    "zod": "latest",
-    "server-only": "latest"
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.1",
+    "lucide-react": "1.94.0",
+    "zod": "4.6.7",
+    "server-only": "0.0.1"
   },
   "devDependencies": {
-    "typescript": "^5",
-    "@types/node": "latest",
-    "@types/react": "latest",
-    "@types/react-dom": "latest",
-    "eslint": "^9",
-    "eslint-config-next": "latest",
-    "prettier": "latest",
-    "vitest": "latest",
-    "@playwright/test": "latest",
-    "@electric-sql/pglite": "latest",
-    "tailwindcss": "latest",
-    "@tailwindcss/postcss": "latest",
-    "postcss": "latest"
+    "typescript": "5.9.3",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "prettier": "3.10.3",
+    "vitest": "5.1.2",
+    "@playwright/test": "1.66.1",
+    "@electric-sql/pglite": "0.6.3",
+    "tailwindcss": "4.3.5",
+    "@tailwindcss/postcss": "4.3.5",
+    "postcss": "8.5.35"
   }
 }
