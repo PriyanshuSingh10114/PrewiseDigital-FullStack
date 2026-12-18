@@ -12,11 +12,21 @@ test("mobile creator and reviewer lifecycle", async ({ page }) => {
     await click("Sign in");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       role === "CREATOR" ? "My requests" : "Review queue",
+      { timeout: 30000 },
     );
   }
   async function logout() {
+    const documents: string[] = [];
+    const track = (request: import("@playwright/test").Request) => {
+      if (request.resourceType() === "document")
+        documents.push(new URL(request.url()).pathname);
+    };
+    page.on("request", track);
     await click("Sign out");
     await page.waitForURL("**/login");
+    await page.getByRole("button", { name: "Sign in" }).waitFor();
+    page.off("request", track);
+    expect(documents).toEqual([]);
   }
   const title = crypto.randomUUID();
   async function create() {
@@ -26,7 +36,16 @@ test("mobile creator and reviewer lifecycle", async ({ page }) => {
     await click("Save draft");
   }
   await login("CREATOR");
+  const logo = page.getByRole("link", { name: "RequestFlow dashboard" });
+  await click("New request");
+  await logo.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "My requests" }),
+  ).toBeVisible();
   await create();
+  await click("Edit");
+  await logo.click();
+  await page.getByText(title, { exact: true }).click();
   await click("Edit");
   await page.getByLabel("Description").fill("Edited synthetic");
   await click("Save draft");
@@ -44,6 +63,8 @@ test("mobile creator and reviewer lifecycle", async ({ page }) => {
   await expect(page.getByText("New request")).toHaveCount(0);
   await page.getByText(title).click();
   await expect(page.getByText("Edited synthetic")).toBeVisible();
+  await logo.click();
+  await page.getByText(title, { exact: true }).click();
   await click("Approve");
   await click("Confirm approve");
   await logout();
@@ -51,7 +72,7 @@ test("mobile creator and reviewer lifecycle", async ({ page }) => {
   await page.reload();
   await page.getByText(title).click();
   await expect(page.locator("span.approved")).toBeVisible();
-  await click("← Dashboard");
+  await logo.click();
   await create();
   await click("Cancel request");
   await click("Confirm cancel request");

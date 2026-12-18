@@ -9,6 +9,7 @@ import {
   states,
   type User,
   type Item,
+  type EventRow,
 } from "./domain";
 import { unwrap, type DB } from "./db";
 export async function requests(
@@ -54,6 +55,25 @@ export async function requests(
   }
   if (id) {
     z.uuid().parse(id);
+    if (get && !extra && params.get("include") === "history") {
+      // PostgREST applies both tables' RLS policies in one statement.
+      const { request_history, ...data } = unwrap<
+        Item & { request_history: EventRow[] }
+      >(
+        await db
+          .from("requests")
+          .select("*,request_history(*)")
+          .eq("id", id)
+          .order("created_at", {
+            referencedTable: "request_history",
+            ascending: false,
+          })
+          .order("id", { referencedTable: "request_history" })
+          .limit(100, { referencedTable: "request_history" })
+          .maybeSingle(),
+      );
+      return { data, history: request_history.reverse() };
+    }
     const row = unwrap<Item>(
       await db.from("requests").select("*").eq("id", id).maybeSingle(),
     );
@@ -102,7 +122,59 @@ export async function requests(
   }
   throw new Fault(405, "METHOD", "Unsupported method");
 }
+export function tally(rows: Pick<Item, "status">[]) {
+  const counts = Object.fromEntries(states.map((s) => [s, 0]));
+  for (const row of rows) counts[row.status]++;
+  return counts;
+}
+
+export async function dashboard(db: DB, user: User) {
+  // Reuse the first page only when the exact RLS-scoped count proves it is complete.
+  const first = await db
+    .from("requests")
+    .select("*", { count: "exact" })
+    .order("updated_at", { ascending: false })
+    .order("id")
+    .limit(10);
+  const rows = unwrap(first);
+  if (first.count === rows.length) {
+    return {
+      user,
+      data: rows,
+      counts: tally(rows),
+      complete: true,
+      total: rows.length,
+    };
+  }
+  const [counts, queue] = await Promise.all([
+    stats(db),
+    user.role === "reviewer"
+      ? db
+          .from("requests")
+          .select("*", { count: "exact" })
+          .eq("status", "submitted")
+          .order("updated_at", { ascending: false })
+          .order("id")
+          .limit(10)
+      : first,
+  ]);
+  return {
+    user,
+    data: unwrap(queue),
+    counts,
+    complete: false,
+    total: queue.count,
+  };
+}
+
 export async function stats(db: DB) {
+  const sample = await db
+    .from("requests")
+    .select("status", { count: "exact" })
+    .limit(500);
+  const rows = unwrap(sample);
+  if (sample.count === rows.length) return tally(rows);
+  // Larger or PostgREST-capped results require exact counts, never a partial tally.
   return Object.fromEntries(
     await Promise.all(
       states.map(async (status) => {

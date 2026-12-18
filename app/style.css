@@ -143,6 +143,20 @@ nav,
 nav {
   min-height: 74px;
 }
+.home {
+  display: inline-flex;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.home:hover,
+.home:focus-visible {
+  color: var(--accent);
+}
+.home:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 5px;
+}
 .brand {
   font-size: 21px;
   letter-spacing: -0.04em;

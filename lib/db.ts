@@ -7,7 +7,17 @@ type Database = {
     Tables: {
       profiles: Table<User & { created_at: string }>;
       requests: Table<Item>;
-      request_history: Table<EventRow>;
+      request_history: Omit<Table<EventRow>, "Relationships"> & {
+        Relationships: [
+          {
+            foreignKeyName: "request_history_request_id_fkey";
+            columns: ["request_id"];
+            isOneToOne: false;
+            referencedRelation: "requests";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<never, never>;
     Functions: {
@@ -84,10 +94,13 @@ export async function identity(db: DB): Promise<User> {
     data: { user },
   } = await db.auth.getUser();
   if (!user) throw new Fault(401, "UNAUTHORIZED", "Sign in to continue");
+  return readProfile(db, user.id);
+}
+export async function readProfile(db: DB, verifiedId: string): Promise<User> {
   const profile = await db
     .from("profiles")
     .select("id,role")
-    .eq("id", user.id)
+    .eq("id", verifiedId)
     .maybeSingle();
   if (profile.error) throw Error();
   if (!profile.data)

@@ -1,4 +1,6 @@
-"use client";
+﻿"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useRef } from "react";
 import {
   Layers,
@@ -61,6 +63,13 @@ const date = (s: string) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
+const snapshotLifetime = 30_000;
+function snapshotExpiry() {
+  return performance.now() + snapshotLifetime;
+}
+function fresh(expiry: number) {
+  return performance.now() < expiry;
+}
 const labels = {
   submitted: "Submit",
   approved: "Approve",
@@ -68,6 +77,19 @@ const labels = {
   cancelled: "Cancel request",
   draft: "Draft",
 };
+const pendingMessages = {
+  submitted: "Submitting request…",
+  approved: "Approving request…",
+  rejected: "Rejecting request…",
+  cancelled: "Cancelling request…",
+  draft: "Saving draft…",
+};
+function notifyAuthChange() {
+  if (typeof BroadcastChannel === "undefined") return;
+  const channel = new BroadcastChannel("requestflow-auth");
+  channel.postMessage("changed");
+  channel.close();
+}
 const icons = {
   draft: FilePenLine,
   submitted: Send,
@@ -94,6 +116,12 @@ const brand = (
   </strong>
 );
 export default function Workspace({ login = false }: { login?: boolean }) {
+  const router = useRouter();
+  const authChannel = useRef<BroadcastChannel | null>(null);
+  // This snapshot belongs only to this mounted, authenticated workspace.
+  const complete = useRef<Item[] | null>(null);
+  const expires = useRef(0);
+  const [progress, setProgress] = useState("");
   const [user, setUser] = useState<User>(),
     [rows, setRows] = useState<Item[]>([]),
     [counts, setCounts] = useState<Record<string, number>>({}),
@@ -111,11 +139,17 @@ export default function Workspace({ login = false }: { login?: boolean }) {
     [ai, setAi] = useState(false),
     [text, setText] = useState("");
   const [success, setSuccess] = useState("");
+  // Submit-only search keeps keystrokes out of the dashboard's render path.
+  const searchBox = useRef<HTMLInputElement>(null);
   const creator = user?.role === "creator";
   const inFlight = useRef(false);
-  async function run(work: () => Promise<void>) {
+  async function run(
+    work: () => Promise<void>,
+    message = "Updating workspace…",
+  ) {
     if (inFlight.current) return;
     inFlight.current = true;
+    setProgress(message);
     setSuccess("");
     setBusy(true);
     setError("");
@@ -128,17 +162,50 @@ export default function Workspace({ login = false }: { login?: boolean }) {
       setBusy(false);
     }
   }
-  async function load(filter = status, n = page, term = q) {
+  function showPage(source: Item[], filter: string, term: string) {
+    const visible = source.filter(
+      (item) =>
+        (!filter || item.status === filter) &&
+        item.title.toLowerCase().includes(term.toLowerCase()),
+    );
+    setRows(visible.slice(0, 10));
+    setTotal(visible.length);
+    setStatus(filter);
+    setPage(1);
+    setQ(term);
+  }
+  async function bootstrap() {
+    const snapshot = await api("dashboard");
+    const filter = snapshot.user.role === "reviewer" ? "submitted" : "";
+    setUser(snapshot.user);
+    setCounts(snapshot.counts);
+    complete.current = snapshot.complete ? snapshot.data : null;
+    expires.current = snapshotExpiry();
+    showPage(snapshot.data, filter, "");
+    setTotal(
+      snapshot.complete && filter ? snapshot.counts.submitted : snapshot.total,
+    );
+    if (searchBox.current) searchBox.current.value = "";
+  }
+  async function load(filter = status, n = page, term = q, reconcile = false) {
+    if (complete.current && !reconcile && fresh(expires.current)) {
+      showPage(complete.current, filter, term);
+      return;
+    }
     const params = new URLSearchParams({ page: String(n), limit: "10" });
     if (filter) params.set("status", filter);
     if (term.trim()) params.set("q", term.trim());
     const [list, stats] = await Promise.all([
       api("requests?" + params),
-      api("stats"),
+      reconcile || !fresh(expires.current) ? api("stats") : null,
     ]);
     setRows(list.data);
     setTotal(list.pagination.total);
-    setCounts(stats.data);
+    complete.current = null;
+    if (stats) {
+      setCounts(stats.data);
+      expires.current = snapshotExpiry();
+    }
     setStatus(filter);
     setPage(n);
     setQ(term);
@@ -148,27 +215,34 @@ export default function Workspace({ login = false }: { login?: boolean }) {
     const restore = (e: PageTransitionEvent) => {
       if (e.persisted) location.reload();
     };
+    const channel =
+      typeof BroadcastChannel !== "undefined"
+        ? new BroadcastChannel("requestflow-auth")
+        : null;
+    if (channel) channel.onmessage = () => location.replace("/login");
+    authChannel.current = channel;
     window.addEventListener("pageshow", restore);
-    void Promise.resolve().then(() =>
-      run(async () => {
-        const { data } = await api("session");
-        setUser(data);
-        await load(data.role === "reviewer" ? "submitted" : "", 1, "");
-      }),
-    );
-    return () => window.removeEventListener("pageshow", restore);
+    void Promise.resolve().then(() => run(bootstrap, "Loading dashboard…"));
+    return () => {
+      channel?.close();
+      authChannel.current = null;
+      window.removeEventListener("pageshow", restore);
+    };
     // Initial session determines the queue once per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [login]);
   async function detail(id: string) {
     const path = "requests/" + id;
-    const [item, history] = await Promise.all([
-      api(path),
-      api(path + "/history"),
-    ]);
+    const item = await api(path + "?include=history");
+    if (
+      rows.some((old) => old.id === id && old.version !== item.data.version)
+    ) {
+      complete.current = null;
+      expires.current = 0;
+    }
     setRow(item.data);
     setEditing(false);
-    setEvents(history.data);
+    setEvents(item.history);
   }
   function form(item?: Item) {
     setRow(item);
@@ -180,45 +254,84 @@ export default function Workspace({ login = false }: { login?: boolean }) {
     setError("");
   }
   async function save(targetStatus?: Status) {
-    await run(async () => {
-      const path = "requests/" + row?.id;
-      try {
-        const { data } = targetStatus
-          ? await api(path + "/transition", {
-              targetStatus,
-              expectedVersion: row?.version,
-            })
-          : row
-            ? await api(
-                path,
-                { title, description, expectedVersion: row.version },
-                "PATCH",
-              )
-            : await api("requests", { title, description });
-        setRow(data);
-        setEditing(false);
-        setEvents([]);
-        setPage(1);
-        setSuccess(
-          targetStatus ? "Request " + targetStatus + "." : "Draft saved.",
-        );
+    await run(
+      async () => {
+        const path = "requests/" + row?.id;
         try {
-          setEvents((await api("requests/" + data.id + "/history")).data);
-        } catch {
-          throw new Error(
-            "Saved successfully. Reopen this request to refresh its history.",
+          const { data } = targetStatus
+            ? await api(path + "/transition", {
+                targetStatus,
+                expectedVersion: row?.version,
+              })
+            : row
+              ? await api(
+                  path,
+                  { title, description, expectedVersion: row.version },
+                  "PATCH",
+                )
+              : await api("requests", { title, description });
+          // Only advance local state after the RPC has committed.
+          if (complete.current) {
+            const next = [
+              data,
+              ...complete.current.filter((item) => item.id !== data.id),
+            ];
+            showPage(next, status, q);
+            complete.current = next.length <= 10 ? next : null;
+          } else {
+            const matches = (item: Item) =>
+              (!status || item.status === status) &&
+              item.title.toLowerCase().includes(q.toLowerCase());
+            const visible = rows.filter((item) => item.id !== data.id);
+            if (matches(data)) visible.unshift(data);
+            setRows(visible.slice(0, 10));
+            setTotal(
+              (n) => n + Number(matches(data)) - Number(!!row && matches(row)),
+            );
+            expires.current = 0;
+          }
+          setCounts((old) => {
+            const next = { ...old };
+            if (row) next[row.status] = Math.max(0, next[row.status] - 1);
+            next[data.status] = (next[data.status] ?? 0) + 1;
+            return next;
+          });
+          setRow(data);
+          setEditing(false);
+          setEvents([]);
+          setPage(1);
+          setSuccess(
+            targetStatus ? "Request " + targetStatus + "." : "Draft saved.",
           );
+        } catch (e) {
+          if (e instanceof Error && "status" in e && e.status === 409 && row) {
+            complete.current = null;
+            await Promise.all([detail(row.id), load(status, 1, q, true)]);
+          }
+          throw e;
         }
-      } catch (e) {
-        if (e instanceof Error && "status" in e && e.status === 409 && row) {
-          await detail(row.id);
-        }
-        throw e;
-      }
-    });
+      },
+      targetStatus ? pendingMessages[targetStatus] : "Saving draft…",
+    );
   }
   const [pending, setPending] = useState<Status>();
-  const [search, setSearch] = useState("");
+  // A committed write already returned the full record. History should not block navigation.
+  useEffect(() => {
+    if (!row || editing || events.length) return;
+    let active = true;
+    api("requests/" + row.id + "/history")
+      .then((result) => {
+        if (active) setEvents(result.data);
+      })
+      .catch(() => {
+        if (active)
+          setError("Could not load activity. Reopen the request to retry.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [row, editing, events.length]);
+
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -250,11 +363,14 @@ export default function Workspace({ login = false }: { login?: boolean }) {
             const data = Object.fromEntries(new FormData(e.currentTarget));
             run(async () => {
               await api("login", data);
-              location.replace("/");
+              notifyAuthChange();
+              router.replace("/");
             });
           }}
         >
-          {brand}
+          <Link className="home" prefetch={false} href="/">
+            {brand}
+          </Link>
           <h1>Sign in</h1>
           <p>Use your assigned workspace credentials.</p>
           <label>
@@ -281,7 +397,7 @@ export default function Workspace({ login = false }: { login?: boolean }) {
   const all = Object.values(counts).reduce((sum, n) => sum + n, 0);
   const filtered = !!q || !!status;
   const reset = () => {
-    setSearch("");
+    if (searchBox.current) searchBox.current.value = "";
     run(() => load("", 1, ""));
   };
   const create = (caption = "New request") => (
@@ -299,15 +415,38 @@ export default function Workspace({ login = false }: { login?: boolean }) {
   const back = () => {
     setRow(undefined);
     setEditing(false);
-    setSearch(q);
-    run(() => load());
+    setError("");
+    setSuccess("");
+    if (!fresh(expires.current)) run(() => load(status, page, q, true));
   };
   const reviewQueue = !creator && status === "submitted";
   return (
     <>
       <header>
         <nav>
-          {brand}
+          <Link
+            className="home"
+            href="/"
+            prefetch={false}
+            aria-label="RequestFlow dashboard"
+            onNavigate={(event) => {
+              // Details and forms are views of the same App Router route.
+              event.preventDefault();
+              if (inFlight.current) return;
+              setEditing(false);
+              setRow(undefined);
+              if (searchBox.current) searchBox.current.value = "";
+              const home = creator ? "" : "submitted";
+              if (complete.current && fresh(expires.current)) {
+                showPage(complete.current, home, "");
+                setError("");
+                setSuccess("");
+              } else run(bootstrap, "Loading dashboard…");
+              window.scrollTo(0, 0);
+            }}
+          >
+            {brand}
+          </Link>
           <div className="account">
             {user && (
               <span className="role">
@@ -322,7 +461,15 @@ export default function Workspace({ login = false }: { login?: boolean }) {
               onClick={() =>
                 run(async () => {
                   await api("logout", {});
-                  location.replace("/login");
+                  complete.current = null;
+                  setUser(undefined);
+                  setRows([]);
+                  setRow(undefined);
+                  setEvents([]);
+                  setCounts({});
+                  // Publish on the listening channel so only other tabs receive it.
+                  authChannel.current?.postMessage("changed");
+                  router.replace("/login");
                 })
               }
             >
@@ -335,8 +482,7 @@ export default function Workspace({ login = false }: { login?: boolean }) {
       <main className="shell">
         {busy && (
           <div className="progress" role="status">
-            <LoaderCircle className="spin" />{" "}
-            {ai && editing ? "Working…" : "Updating workspace…"}
+            <LoaderCircle className="spin" /> {progress}
           </div>
         )}
         {warning}
@@ -353,7 +499,7 @@ export default function Workspace({ login = false }: { login?: boolean }) {
           </div>
         )}
         {!user && error && (
-          <button onClick={() => location.reload()}>Retry</button>
+          <button onClick={() => run(bootstrap)}>Retry</button>
         )}
         {user && (
           <fieldset disabled={busy} aria-busy={busy}>
@@ -527,7 +673,7 @@ export default function Workspace({ login = false }: { login?: boolean }) {
                           <History />
                           Activity history
                         </h2>
-                        {busy && !events.length && (
+                        {!error && !events.length && (
                           <p role="status">Loading activity…</p>
                         )}
                         <ol>
@@ -631,7 +777,8 @@ export default function Workspace({ login = false }: { login?: boolean }) {
                       role="search"
                       onSubmit={(e) => {
                         e.preventDefault();
-                        run(() => load(status, 1, search.trim()));
+                        const term = searchBox.current?.value.trim() ?? "";
+                        run(() => load(status, 1, term));
                       }}
                     >
                       <div className="query">
@@ -641,8 +788,8 @@ export default function Workspace({ login = false }: { login?: boolean }) {
                           aria-label="Search titles"
                           placeholder="Search by title"
                           maxLength={100}
-                          value={search}
-                          onChange={(e) => setSearch(e.target.value)}
+                          ref={searchBox}
+                          defaultValue={q}
                         />
                       </div>
                       <button>Search</button>
@@ -652,7 +799,7 @@ export default function Workspace({ login = false }: { login?: boolean }) {
                     <button
                       className="chip"
                       onClick={() => {
-                        setSearch("");
+                        if (searchBox.current) searchBox.current.value = "";
                         run(() => load(status, 1, ""));
                       }}
                     >

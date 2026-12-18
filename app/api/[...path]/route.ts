@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { connect, identity, unwrap } from "../../../lib/db";
+import { connect, identity, readProfile, unwrap } from "../../../lib/db";
 import { Fault, extract } from "../../../lib/domain";
-import { requests, stats } from "../../../lib/service";
+import { dashboard, requests, stats } from "../../../lib/service";
 import { suggest } from "../../../lib/ai";
 const reply = (value: unknown, status = 200) =>
   Response.json(value, {
@@ -56,13 +56,15 @@ async function handle(
           password: z.string().min(1).max(512),
         })
         .parse(input);
-      const { error } = await db.auth.signInWithPassword(credentials);
+      const { error, data } = await db.auth.signInWithPassword(credentials);
       if (error)
         throw new Fault(
           error.status === 429 ? 429 : 401,
           "LOGIN",
           "Unable to sign in. Check credentials or try again later.",
         );
+      // This identity came directly from the Auth server in this request.
+      return reply({ data: await readProfile(db, data.user.id) });
     }
     if (key === "logout" && post) {
       const { error } = await db.auth.signOut({ scope: "local" });
@@ -70,8 +72,9 @@ async function handle(
       return reply({ data: true });
     }
     const user = await identity(db);
-    if ((key === "session" && method === "GET") || (key === "login" && post))
-      return reply({ data: user });
+    if (key === "dashboard" && method === "GET")
+      return reply(await dashboard(db, user));
+    if (key === "session" && method === "GET") return reply({ data: user });
     if (key === "stats" && method === "GET")
       return reply({ data: await stats(db) });
     if (key === "ai/extract" && post) {

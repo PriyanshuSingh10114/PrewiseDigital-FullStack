@@ -28,7 +28,7 @@ RequestFlow helps a team track requests from draft to decision. **Creators** wri
 | Local quality checks | ✅ | Lint, typecheck, production build, seven Vitest tests and three login layout checks passed. |
 | Public repository and setup guide | ✅ | [GitHub repository](https://github.com/PriyanshuSingh10114/PrewiseDigital-FullStack), commit history, setup instructions and [environment template](.env.example). |
 | Hosted Supabase verification | ❌ | Run [integration tests](tests/integration/live.test.ts) with isolated accounts and real JWTs. |
-| Authenticated browser walkthrough | ❌ | Run the [mobile lifecycle test](tests/browser/flow.spec.ts) across both roles. |
+| Authenticated browser walkthrough | ✅ | [Production browser checks](docs/performance.md) covered both roles, five transitions, navigation and stale edits. |
 | Live AI verification | ❌ | Confirm extraction with a real provider key and verify that nothing is saved automatically. |
 | Live deployment | ❌ | Publish the app and verify access, persistence and both roles in a clean browser. |
 | Recorded demo and submission | ❌ | Follow the [recording guide](docs/demo-walkthrough.md), verify playback and submit the links. |
@@ -84,10 +84,11 @@ Send application/json and same-origin cookies. Responses use `{"data":...}` or `
 | POST /api/login | email and password |
 | POST /api/logout | Empty JSON object |
 | GET /api/session | Verified id and role |
+| GET /api/dashboard | Verified user, visible rows, counts, total and completeness for the initial view |
 | GET /api/stats | Counts by visible status across filters |
 | GET /api/requests | Optional status, q (title, 100 characters), page (1–100000), limit (1–50, default 20). Includes pagination with page, limit and total |
 | POST /api/requests | `{"title":"Compute","description":"Provision staging"}` |
-| GET /api/requests/{id} | Visible UUID |
+| GET /api/requests/{id} | Visible UUID. Add `?include=history` to return the latest 100 events alongside the record |
 | PATCH /api/requests/{id} | `{"title":"Staging","description":"Provision compute","expectedVersion":1}` |
 | POST /api/requests/{id}/transition | `{"targetStatus":"submitted","expectedVersion":2}` |
 | GET /api/requests/{id}/history | Visible timeline |
@@ -103,7 +104,7 @@ Extraction is an assistive interpretation of the email requirement. It sends onl
 - For hosted integration use an isolated second project. Repeat setup and point the running app at that project. Create ignored `.env.test` with APP_URL, the two NEXT_PUBLIC variables, all six account variables and ISOLATED_TEST=yes. Never include an admin key. Verify the running server and test file target the same isolated project. Run `npm run test:integration` against the running server. This creates retained synthetic rows, tests actual authenticated clients, isolation, transitions and two competing writes.
 - Run `npx playwright install chromium` and `npm run test:e2e` with the same server and file. Alternatively set BROWSER_CHANNEL=msedge for installed Edge. Login-only checks can run without credentials via `npx playwright test login.spec.ts`. Run a separate real extraction from the UI and confirm no record appears until Save draft.
 - Optional native concurrency check with PostgreSQL binaries on PATH or PG_BIN set to their directory. Run `node scripts/race.mjs` as a non-root user with port 55987 free. This initializes a temporary password-protected loopback cluster with simulated identities and uses separate psql connections. Both approve/reject and approve/cancel passed on PostgreSQL 18.4. Each produced one success, one PT409 and three total events at version 3.
-- Local verification on December 18, 2026 passed lint, strict typechecking, production build, seven Vitest tests and three Edge login layouts (360, 768 and 1440 px). Health returned 200 and the anonymous root redirected to login. npm audit reported zero known vulnerabilities. Hosted integration, authenticated browser workflow, provider and deployment smoke checks remain unverified.
+- Local verification on December 18, 2026 passed lint, strict typechecking, production build, ten Vitest tests and three Edge login layouts (360, 768 and 1440 px). See [dashboard performance](docs/performance.md) for authenticated workflow checks and before/after measurements. The full hosted integration suite, live provider and deployment smoke checks remain unverified.
 
 ## Release
 
