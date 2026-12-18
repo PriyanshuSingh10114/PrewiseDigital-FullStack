@@ -1,17 +1,22 @@
-# RequestFlow
+<h1 align="center">RequestFlow</h1>
+<p align="center"><strong>Prewise Digital · Full Stack Engineer assessment</strong><br>
+From a private draft to a recorded decision, with an audit trail at every step.</p>
 
-**Prewise Digital · Full Stack Engineer assessment**
+<p align="center">
+  <a href="https://prewise-digital-fullstack.vercel.app"><img src="https://img.shields.io/badge/Open_live_app-5143D6?style=for-the-badge&amp;logo=vercel&amp;logoColor=white" alt="Open the live application"></a>
+  <a href="https://www.loom.com/share/6c4823f7f93a40aeaa24ac36ec539128"><img src="https://img.shields.io/badge/Watch_the_demo-202943?style=for-the-badge&amp;logo=loom&amp;logoColor=white" alt="Watch the RequestFlow walkthrough on Loom"></a>
+</p>
 
-[Open the live application](https://prewise-digital-fullstack.vercel.app) · [Sign in](https://prewise-digital-fullstack.vercel.app/login) · [Walkthrough guide](docs/demo-walkthrough.md) · [Performance measurements](docs/performance.md)
-
-RequestFlow lets a team take a request from a private draft to a recorded decision. Creators can start with notes or enter the details themselves. Reviewers see submitted work and its history. PostgreSQL enforces who can read and change each request.
+**RequestFlow** helps teams review requests without losing the context behind a decision. Creators can turn notes into editable drafts with GPT-4o. Reviewers see only submitted work, and PostgreSQL checks every status change.
 
 ![Next.js](docs/badges/next.svg) ![TypeScript](docs/badges/typescript.svg) ![React](docs/badges/react.svg) ![Tailwind CSS](docs/badges/tailwind.svg) ![Supabase JavaScript client](docs/badges/supabase.svg) ![PostgreSQL row-level security](docs/badges/postgresql.svg)
 ![OpenAI GPT-4o](docs/badges/openai.svg) ![Zod](docs/badges/zod.svg) ![Vitest](docs/badges/vitest.svg) ![Playwright](docs/badges/playwright.svg) ![Vercel hosting](docs/badges/vercel.svg)
 
-[Evaluation access](#evaluation-access) · [Requirements](#requirements-checklist) · [Screenshots](#screenshots) · [Architecture](#architecture) · [API](#http-api) · [Setup](#local-setup) · [Tests](#verification) · [Deployment](#deployment)
+[Evaluation](#evaluation-access) · [Checklist](#requirements-checklist) · [Screenshots](#screenshots) · [Architecture](#architecture) · [API](#http-api) · [Setup](#local-setup) · [Tests](#verification) · [Deployment](#deployment) · [Author](#author)
 
 ## Evaluation access
+
+**[Watch the recorded walkthrough (4:58)](https://www.loom.com/share/6c4823f7f93a40aeaa24ac36ec539128)** · [Sign in](https://prewise-digital-fullstack.vercel.app/login) · [Performance measurements](docs/performance.md)
 
 The assessment team receives the three evaluation logins privately. Use separate browser profiles to compare accounts. The live workspace contains synthetic QA data.
 
@@ -21,11 +26,11 @@ The assessment team receives the three evaluation logins privately. Use separate
 | Reviewer | Open the queue, inspect history, approve or reject a submission | Previously submitted requests only. No creation, editing or cancellation |
 | Second Creator | Search for the first Creator’s title or try its detail URL | Independent Creator account with no access to the first account’s records |
 
-For a quick demo, save a draft as Creator, confirm it is private, submit it, then decide it as Reviewer. Revisit the Creator timeline and compare it with the Second Creator’s list. The [recording checklist](docs/demo-walkthrough.md) covers the full demonstration. The recording link is pending.
+**Try the workflow.** Save a draft as Creator and confirm it is hidden from the Reviewer. Submit it, make a decision as Reviewer, then revisit the Creator timeline. Switch to the Second Creator to verify the request stays private.
 
 ## Requirements checklist
 
-✅ means the named feature or check has been completed. ❌ means verification or delivery is still pending.
+All listed requirements are complete. The table maps the assignment brief and recruitment email to implementation evidence and delivery checks.
 
 | Source | Requirement | Status | Evidence |
 | --- | --- | :---: | --- |
@@ -39,10 +44,11 @@ For a quick demo, save a draft as Creator, confirm it is private, submit it, the
 | Email | Structured LLM extraction | ✅ | Live GPT-4o extraction into editable fields with explicit save |
 | Engineering | Concurrent decisions and protected audit trail | ✅ | [Integration tests](tests/integration/live.test.ts) and [native race check](scripts/race.mjs) |
 | Refinement | Creator registration UI, validation and database trigger | ✅ | [Registration service](lib/registration.ts) and [migration tests](tests/unit/registration.test.ts) |
-| Refinement | Hosted registration and email confirmation | ❌ | Pending hosted trigger verification and a confirmed test inbox |
+| Refinement | Hosted registration and email confirmation | ✅ | Creator provisioning is active. The author confirmed email verification and sign-in with a new account. |
 | PRD and email | Public source, setup and design documentation | ✅ | [GitHub repository](https://github.com/PriyanshuSingh10114/PrewiseDigital-FullStack) |
 | Email | Public Vercel deployment | ✅ | [RequestFlow](https://prewise-digital-fullstack.vercel.app) |
-| Email | Screen recording and final submission | ❌ | Candidate to record, verify playback and submit privately |
+| Email | Screen recording | ✅ | [Watch the RequestFlow demo on Loom](https://www.loom.com/share/6c4823f7f93a40aeaa24ac36ec539128) |
+| Email | Final submission | ✅ | The author confirmed submission through the official form. |
 
 ## Screenshots
 
@@ -319,3 +325,27 @@ Unit tests use simulated identities and mocked provider responses. The integrati
 ## Design assumptions and trade-offs
 
 This is a single-organization workspace. A Reviewer sees every submitted request in it, including those later cancelled. Use synthetic data for public evaluation. There is no role switching, reopening or multi-tenant partitioning. The dashboard keeps a complete small result in memory for up to 30 seconds and rechecks stale writes on the server. Refresh discards unsaved edits. An instance-local signup throttle complements provider limits but cannot enforce a distributed quota. Future work could add centralized signup throttling, cursor pagination and tenant-level policies.
+
+## Author
+
+<table>
+  <tr>
+    <td align="center" width="140">
+      <a href="https://github.com/PriyanshuSingh10114"><img src="https://github.com/PriyanshuSingh10114.png?size=200" width="96" alt="Priyanshu Singh"></a>
+    </td>
+    <td>
+      <strong>Priyanshu Singh</strong><br>
+      Software Engineer · Full-stack development, AI applications and cloud infrastructure<br><br>
+      <a href="https://github.com/PriyanshuSingh10114">GitHub profile</a> · <a href="https://www.loom.com/share/6c4823f7f93a40aeaa24ac36ec539128">Project walkthrough</a>
+    </td>
+  </tr>
+</table>
+
+### Previous experience
+
+| Company | Technical focus |
+| --- | --- |
+| **QuickIntell** | Software engineering |
+| **TM Cloud Solutions LLC** | AI application development |
+
+[Back to top](#requestflow)
