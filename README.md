@@ -1,122 +1,321 @@
 # RequestFlow
 
-**[Open RequestFlow](https://prewise-digital-fullstack.vercel.app)** · [Sign in](https://prewise-digital-fullstack.vercel.app/login) · [GitHub repository](https://github.com/PriyanshuSingh10114/PrewiseDigital-FullStack)
+**Prewise Digital · Full Stack Engineer assessment**
 
-Use the evaluation credentials supplied privately. The production workspace contains synthetic QA records.
+[Open the live application](https://prewise-digital-fullstack.vercel.app) · [Sign in](https://prewise-digital-fullstack.vercel.app/login) · [Walkthrough guide](docs/demo-walkthrough.md) · [Performance measurements](docs/performance.md)
 
-**Prewise Digital · Full Stack Engineer Assignment**
+RequestFlow lets a team take a request from a private draft to a recorded decision. Creators can start with notes or enter the details themselves. Reviewers see submitted work and its history. PostgreSQL enforces who can read and change each request.
 
-![Next.js 16](docs/badges/next.svg) ![TypeScript 5.9](docs/badges/typescript.svg) ![Supabase PostgreSQL](docs/badges/supabase.svg) ![Tailwind CSS 4](docs/badges/tailwind.svg) ![OpenAI structured output](docs/badges/openai.svg)
+![Next.js](docs/badges/next.svg) ![TypeScript](docs/badges/typescript.svg) ![React](docs/badges/react.svg) ![Tailwind CSS](docs/badges/tailwind.svg) ![Supabase JavaScript client](docs/badges/supabase.svg) ![PostgreSQL row-level security](docs/badges/postgresql.svg)
+![OpenAI GPT-4o](docs/badges/openai.svg) ![Zod](docs/badges/zod.svg) ![Vitest](docs/badges/vitest.svg) ![Playwright](docs/badges/playwright.svg) ![Vercel hosting](docs/badges/vercel.svg)
 
-RequestFlow helps a team track requests from draft to decision. **Creators** write a request or extract a draft from notes, check the details and submit it. **Reviewers** approve or reject submissions. Both roles can see the history of requests they have permission to read.
+[Evaluation access](#evaluation-access) · [Requirements](#requirements-checklist) · [Screenshots](#screenshots) · [Architecture](#architecture) · [API](#http-api) · [Setup](#local-setup) · [Tests](#verification) · [Deployment](#deployment)
 
-[Requirements](#requirements-checklist) · [Setup](#quick-start) · [Architecture](#architecture-and-assumptions) · [API](#http-contract) · [Tests](#verification) · [Deployment](#release)
+## Evaluation access
+
+The assessment team receives the three evaluation logins privately. Use separate browser profiles to compare accounts. The live workspace contains synthetic QA data.
+
+| Account | What to try | Access boundary |
+| --- | --- | --- |
+| Creator | Create or edit a draft, submit it and cancel an eligible request | Own requests and their histories only |
+| Reviewer | Open the queue, inspect history, approve or reject a submission | Previously submitted requests only. No creation, editing or cancellation |
+| Second Creator | Search for the first Creator’s title or try its detail URL | Independent Creator account with no access to the first account’s records |
+
+For a quick demo, save a draft as Creator, confirm it is private, submit it, then decide it as Reviewer. Revisit the Creator timeline and compare it with the Second Creator’s list. The [recording checklist](docs/demo-walkthrough.md) covers the full demonstration. The recording link is pending.
 
 ## Requirements checklist
 
-✅ indicates an implemented feature or a completed check. ❌ indicates an outstanding deliverable or a check that still needs to run. Implementation and hosted verification are tracked separately.
+✅ means the named feature or check has been completed. ❌ means verification or delivery is still pending.
 
-| Requirement | Status | Functionality and evidence |
-| --- | :---: | --- |
-| Next.js App Router and strict TypeScript | ✅ | [Route handlers](app/api/%5B...path%5D/route.ts) serve the UI's JSON API in the same application. |
-| Creator and Reviewer authentication | ✅ | [Supabase SSR](lib/db.ts) verifies the user and reads the assigned role from a protected profile. |
-| Persistent PostgreSQL storage | ✅ | The [migration](supabase/migrations/202612180001_flow.sql) defines tables, constraints, indexes, access policies and transactional writes. |
-| Create and edit drafts | ✅ | Creators can save a title and description and edit their own drafts. Both fields are required. |
-| Submit and cancel | ✅ | Owners can submit drafts and cancel drafts or submitted requests. |
-| Approve and reject | ✅ | Reviewers can decide submitted requests only. [Workflow rules](lib/domain.ts) define all five permitted transitions. |
-| Ownership and data isolation | ✅ | Creators see their own requests. Reviewers see only requests that were submitted at least once. |
-| Retrieval and validation | ✅ | [Request service](lib/service.ts) supports list, detail and history. Strict Zod schemas reject invalid fields and protected properties. |
-| Responsive dashboards | ✅ | [Workspace](app/workspace.tsx) includes role-specific actions, counts, status filters, title search and pagination. |
-| Structured LLM extraction | ✅ | The [OpenAI adapter](lib/ai.ts) validates title and description. Users review the result before saving or enter fields manually. |
-| Audit history and conflicting decisions | ✅ | PostgreSQL records each successful change atomically. Both [concurrency tests](scripts/race.mjs) passed locally. |
-| Local quality checks | ✅ | Lint, typecheck, production build, seven Vitest tests and three login layout checks passed. |
-| Public repository and setup guide | ✅ | [GitHub repository](https://github.com/PriyanshuSingh10114/PrewiseDigital-FullStack), commit history, setup instructions and [environment template](.env.example). |
-| Hosted Supabase verification | ✅ | Production checks covered both roles, a second Creator, private drafts, forbidden writes and audit visibility. |
-| Authenticated browser walkthrough | ✅ | [Production browser checks](docs/performance.md) covered both roles, five transitions, navigation and stale edits. |
-| Live AI verification | ✅ | GPT-4o returned editable title and description fields. Counts stayed unchanged until Save draft. |
-| Live deployment | ✅ | [Vercel production](https://prewise-digital-fullstack.vercel.app) passed sign-in, all five transitions, dashboard counts and responsive checks. |
-| Recorded demo and submission | ❌ | Follow the [recording guide](docs/demo-walkthrough.md), verify playback and submit the links. |
+| Source | Requirement | Status | Evidence |
+| --- | --- | :---: | --- |
+| PRD and email | Next.js App Router, TypeScript and backend endpoints | ✅ | [App](app) and [strict TypeScript configuration](tsconfig.json) |
+| Email | Persistent Supabase PostgreSQL storage | ✅ | [Versioned migrations](supabase/migrations) and hosted data checks |
+| PRD | Creator drafts, required fields, submission and cancellation | ✅ | [Request service](lib/service.ts) and [browser flow](tests/browser/flow.spec.ts) |
+| PRD | Reviewer approval and rejection | ✅ | Only submitted requests can be decided |
+| PRD | Role, ownership and transition enforcement | ✅ | [Domain rules](lib/domain.ts), RLS and transactional database writes |
+| PRD | Zod validation, structured errors and request retrieval | ✅ | [API contract](#http-api) and [route tests](tests/unit/routes.test.ts) |
+| Email | Responsive Creator and Reviewer dashboards | ✅ | Counts, title search, status filters, pagination and [screenshots](#screenshots) |
+| Email | Structured LLM extraction | ✅ | Live GPT-4o extraction into editable fields with explicit save |
+| Engineering | Concurrent decisions and protected audit trail | ✅ | [Integration tests](tests/integration/live.test.ts) and [native race check](scripts/race.mjs) |
+| Refinement | Creator registration UI, validation and database trigger | ✅ | [Registration service](lib/registration.ts) and [migration tests](tests/unit/registration.test.ts) |
+| Refinement | Hosted registration and email confirmation | ❌ | Pending hosted trigger verification and a confirmed test inbox |
+| PRD and email | Public source, setup and design documentation | ✅ | [GitHub repository](https://github.com/PriyanshuSingh10114/PrewiseDigital-FullStack) |
+| Email | Public Vercel deployment | ✅ | [RequestFlow](https://prewise-digital-fullstack.vercel.app) |
+| Email | Screen recording and final submission | ❌ | Candidate to record, verify playback and submit privately |
+
+## Screenshots
+
+These screenshots use the running application and synthetic records. Open an image to see the full view.
+
+| Sign in | Creator registration |
+| --- | --- |
+| ![Sign-in form and evaluation roles](docs/screenshots/login.png) | ![Creator registration with password confirmation](docs/screenshots/register.png) |
+
+| Creator dashboard | Reviewer dashboard |
+| --- | --- |
+| ![Creator requests and status counts](docs/screenshots/creator.png) | ![Reviewer submissions and decisions](docs/screenshots/reviewer.png) |
+
+| AI-assisted request creation | Request details and audit history |
+| --- | --- |
+| ![Extracted notes in an editable draft](docs/screenshots/extraction.png) | ![Request decision and chronological timeline](docs/screenshots/history.png) |
 
 <details>
-<summary>Preview the sign-in screen</summary>
+<summary>Mobile dashboard and registration</summary>
 
-![RequestFlow sign-in screen from the local production build](docs/login.png)
+<img src="docs/screenshots/mobile.png" width="320" alt="Mobile Creator dashboard"> <img src="docs/screenshots/register-mobile.png" width="320" alt="Mobile registration form">
 
 </details>
 
-## Quick start
+## Architecture
 
-Use Node 22 LTS (22.13 or newer), npm, and a fresh dedicated Supabase project. No separate application server or Docker required.
+Next.js serves the pages and JSON API in one application. The browser sends same-origin requests with HTTP-only session cookies. Supabase supplies authentication and durable storage, so local development needs no separate application server.
 
-1. Run `npm ci`. Copy `.env.example` to `.env.local` and keep only the first five variables. Set APP_URL to the exact origin without a trailing slash, normally http://localhost:3000. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY from the project. Set OPENAI_API_KEY and LLM_MODEL (default gpt-4.1-mini) to enable extraction. Restart after changing configuration.
-2. In the project's SQL Editor run the entire [migration](supabase/migrations/202612180001_flow.sql) once. Use a fresh database. Disable public signup and configure Auth Site URL to match APP_URL. Keep the public schema available to the Data API.
-3. In a separate ignored `.env.seed` set NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and CREATOR_EMAIL, CREATOR_PASSWORD, SECOND_EMAIL, SECOND_PASSWORD, REVIEWER_EMAIL, REVIEWER_PASSWORD. Use three distinct synthetic email addresses and unique random passwords of at least 16 characters. Run `npm run seed` locally. The script creates confirmed Auth users and inserts missing profiles, with SECOND as another Creator. It refuses unrelated existing users and leaves existing passwords and roles unchanged. Intended for small fresh projects under 1,000 users. Store the admin key securely outside the app after setup.
-4. Run `npm run dev` and visit http://localhost:3000. For production locally run `npm run build` then `npm start`. Use one server at a time.
-
-## Architecture and assumptions
-
-```text
-app/workspace.tsx → app/api/[...path]/route.ts → lib/db.ts (verified user and profile)
-                                             → lib/domain.ts (Zod and action map)
-                                             → lib/service.ts → RLS reads / write_request RPC
-                                             → lib/ai.ts → OpenAI structured JSON
+```mermaid
+flowchart LR
+  UI[Browser] --> API[Next.js route handlers]
+  API --> Auth[Supabase Auth]
+  API --> Rules[Zod and workflow service]
+  Rules --> Reads[PostgREST reads with RLS]
+  Rules --> Writes[Authorized write RPC]
+  Reads --> PG[(PostgreSQL)]
+  Writes --> PG
+  API --> AI[Server-only OpenAI adapter]
 ```
 
-The protected root uses proxy.ts to refresh sessions and redirect signed-out visitors. Login and the API use server-managed Supabase SSR cookies. The UI retrieves its role from the server. Authentication identifies the caller, while the protected profile assigns authority. No role picker, signup UI, organization switching, delete or reopen. The dashboard keeps details and forms in component state. Refresh returns to the queue and discards unsaved changes.
+### Authentication and authorization
 
-- profiles maps auth.users UUIDs to one immutable application role. requests stores UUID, title, description, status, created_by, timestamps and integer version. Foreign keys prevent deletion of referenced identities and requests.
-- Creators see only their own rows. Reviewers see rows with submitted_at set, including later cancellations. A cancelled draft stays private. History inherits request visibility. request_history records actor, action, prior and next state and time without storing content. The UI shows the latest 100 in chronological order.
-- Only creators may create or edit an owned draft. The PRD leaves cancellation after rejection ambiguous. Review completion is final, so approved, rejected and cancelled are terminal. All allowed status changes follow.
+```mermaid
+flowchart TD
+  Signup[Creator registration] --> Check[Validate fields and check provisioning]
+  Check --> Auth[Supabase Auth]
+  Auth --> Trigger[Auth insert trigger]
+  Trigger --> Creator[Protected Creator profile]
+  Admin[Trusted seed script] --> Seed[Admin-created evaluation accounts]
+  Seed --> Profiles[Protected profiles]
+  Creator --> Profiles
+  Login[Email and password] --> Auth
+  Auth --> Verify[Verified identity and SSR cookies]
+  Verify --> Role[Read own role]
+  Profiles --> Role
+  Role --> Policy[Role and ownership checks]
+  Policy --> DB[Scoped reads or validated writes]
+```
 
-| From | To | Actor |
-|---|---|---|
-| Draft | Submitted | Owner |
-| Draft | Cancelled | Owner |
-| Submitted | Cancelled | Owner |
-| Submitted | Approved | Reviewer |
-| Submitted | Rejected | Reviewer |
+- [Registration](https://prewise-digital-fullstack.vercel.app/register) accepts email, password and confirmation only. Passwords must match and contain 16–128 characters. The application checks migration readiness before signup and limits bursts to five attempts per IP per 15 minutes per running instance. Supabase Auth applies its own provider limits.
+- With email confirmation enabled, follow the emailed link and sign in. Existing addresses receive neutral guidance to limit account disclosure. If Auth returns an immediate session, the app checks its profile before opening the dashboard.
+- The Auth insert trigger creates a Creator profile regardless of editable user metadata. Only trusted seed accounts marked in admin-controlled application metadata skip this trigger. The seed script assigns their roles. No public form accepts Reviewer privileges.
+- The proxy protects the dashboard. API handlers verify the identity and read the protected profile. Mutations require the configured origin and JSON. Authenticated responses use private, no-store caching directives.
 
-Direct table writes are revoked. A single security definer function handles create, edit and transition with fixed search path and trusted auth.uid(). It locks visible rows, checks the current version and policy, writes and audits atomically. A competing loser gets 409 and must review the current state. The API checks Origin for mutations. RLS and SQL checks also apply when clients bypass the UI and call PostgREST. Only the seed script uses admin access.
+### Status workflow
 
-## HTTP contract
+```mermaid
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> Submitted: Owner submits
+  Draft --> Cancelled: Owner cancels
+  Submitted --> Cancelled: Owner cancels
+  Submitted --> Approved: Reviewer approves
+  Submitted --> Rejected: Reviewer rejects
+```
 
-Send application/json and same-origin cookies. Responses use `{"data":...}` or `{"error":{"code":"CONFLICT","message":"Request changed. Review the latest version."}}`. Validation may include field details. Database output keys use snake_case. Input uses camelCase. Body limit 40,000 bytes.
+Approved, rejected and cancelled requests are terminal. Rejection ends review, so cancellation after rejection is disallowed. Cancelling a draft keeps it private. Cancellation after submission preserves the submission timestamp and Reviewer visibility.
 
-| Method and path | Input or purpose |
-|---|---|
-| GET /api/health | Public liveness only |
-| POST /api/login | email and password |
-| POST /api/logout | Empty JSON object |
-| GET /api/session | Verified id and role |
-| GET /api/dashboard | Verified user, visible rows, counts, total and completeness for the initial view |
-| GET /api/stats | Counts by visible status across filters |
-| GET /api/requests | Optional status, q (title, 100 characters), page (1–100000), limit (1–50, default 20). Includes pagination with page, limit and total |
-| POST /api/requests | `{"title":"Compute","description":"Provision staging"}` |
-| GET /api/requests/{id} | Visible UUID. Add `?include=history` to return the latest 100 events alongside the record |
-| PATCH /api/requests/{id} | `{"title":"Staging","description":"Provision compute","expectedVersion":1}` |
-| POST /api/requests/{id}/transition | `{"targetStatus":"submitted","expectedVersion":2}` |
-| GET /api/requests/{id}/history | Visible timeline |
-| POST /api/ai/extract | `{"text":"Please provision staging compute."}` |
+### Database and security
 
-Success 200, created 201. Errors include 400 malformed JSON/content type, 401 authentication, 403 role/origin, 404 inaccessible or missing, 405 unsupported method, 409 stale or illegal state, 413 oversized body, 422 invalid fields, 429 quota, 500 unexpected, 502 upstream failure or invalid output and 503 missing configuration.
+| Table | Responsibility |
+| --- | --- |
+| `profiles` | Auth user UUID and authoritative role. Users can read only their own profile |
+| `requests` | Title, description, owner, status, timestamps and positive version |
+| `request_history` | Actor, action, previous and next status, timestamp and request ID. Visibility follows the request |
+| `ai_usage` | Per-Creator hourly counters, accessible through the credit function |
 
-Extraction is an assistive interpretation of the email requirement. It sends only the supplied notes (1–6000 characters) with fixed instructions to ignore embedded commands, no tools and no database context. Native JSON schema plus strict Zod permit only trimmed title (1–120) and description (1–5000). The model can make mistakes. Review and edit before explicitly saving, then submit separately. PostgreSQL ai_usage permits ten attempts per creator per fixed hour, counting upstream failures. Timeout is 20 seconds. Manual entry works without AI. Use synthetic notes only.
+RLS restricts reads. Ordinary users have no direct table writes. The `write_request` security-definer function uses a fixed search path and `auth.uid()`. It locks the visible row, verifies version, ownership, role and current status, then writes the change and audit event together. Competing writes produce one committed decision and a 409 for the stale caller. Foreign keys preserve referenced identities and history. There is no user-facing delete operation.
+
+## HTTP API
+
+Use JSON for writes with the same-origin session. Unknown payload fields are rejected. Request IDs are UUIDs. Titles accept 1–120 trimmed characters and descriptions 1–5,000. The API limits request bodies to 40,000 bytes.
+
+| Method | Path | Purpose or fields |
+| --- | --- | --- |
+| GET | `/api/health` | Public liveness |
+| POST | `/api/register` | `email`, `password`, `confirmPassword` |
+| POST | `/api/login` | Email and password |
+| POST | `/api/logout` | End the current session with `{}` |
+| GET | `/api/session` | Verified user ID and role |
+| GET | `/api/dashboard` | Visible rows, user, counts and completeness |
+| GET | `/api/stats` | Counts across visible statuses |
+| GET | `/api/requests` | Optional `status`, title search `q`, `page` and `limit` (1–50, default 20) |
+| POST | `/api/requests` | Create a draft from `title` and `description` |
+| GET | `/api/requests/{id}` | Read details. Use `?include=history` for events |
+| PATCH | `/api/requests/{id}` | Edit owned draft fields with `expectedVersion` |
+| POST | `/api/requests/{id}/transition` | `targetStatus` and `expectedVersion` |
+| GET | `/api/requests/{id}/history` | Latest 100 visible events in chronological order |
+| POST | `/api/ai/extract` | Extract editable fields from `text` |
+
+Example submission body:
+
+```json
+{"targetStatus":"submitted","expectedVersion":1}
+```
+
+Success responses wrap records in `data`. List responses include `pagination`. A stale write can return:
+
+```json
+{"error":{"code":"CONFLICT","message":"Request changed. Review the latest version."}}
+```
+
+Responses use 200 for success, 201 for creation and 202 for pending registration. Errors include 400 malformed JSON, 401 missing authentication, 403 forbidden, 404 inaccessible or missing, 405 unsupported method, 409 conflict, 413 oversized body, 422 validation, 429 throttling, 500 internal failure, 502 invalid upstream response and 503 unavailable configuration or service.
+
+## Structured LLM extraction
+
+```mermaid
+flowchart LR
+  Notes[Creator notes] --> Validate[Zod and Creator check]
+  Validate --> Credit[Atomic hourly credit]
+  Credit --> Model[OpenAI structured output]
+  Model --> Schema[Validate title and description]
+  Schema --> Form[Editable draft]
+  Manual[Manual entry] --> Form
+  Form --> Save[Explicit Save draft]
+```
+
+The [adapter](lib/ai.ts) sends only the supplied notes and fixed instructions, treats embedded commands as untrusted and gives the model no tools. The input limit is 6,000 characters. Output is restricted to title and description. Each Creator gets ten attempts per fixed hour, including upstream failures. A 20-second timeout bounds provider calls. Review the wording before saving. Extraction never submits or approves a request.
+
+## Project layout
+
+```text
+.github/workflows/ci.yml
+app/
+  layout.tsx                 HTML shell and metadata
+  page.tsx                   Protected dashboard entry
+  workspace.tsx              Dashboard, list, draft editor, detail and timeline
+  access.tsx                 Shared sign-in and registration forms
+  login/page.tsx
+  register/page.tsx
+  api/[...path]/route.ts     JSON route dispatcher and error responses
+  style.css
+lib/
+  db.ts                      Supabase SSR, identity, profile and error mapping
+  service.ts                 Request queries, statistics and RPC calls
+  domain.ts                  Zod schemas, workflow policy and domain types
+  registration.ts            Signup validation, throttling and Auth calls
+  ai.ts                      Server-only OpenAI adapter
+proxy.ts                     Session refresh and dashboard guard
+supabase/migrations/
+  202612180001_flow.sql
+  202612180002_creator_registration.sql
+scripts/
+  seed.mjs
+  race.mjs
+tests/
+  unit/
+    ai.test.ts
+    dashboard.test.ts
+    domain.test.ts
+    registration.test.ts
+    routes.test.ts
+    sql.test.ts
+  integration/live.test.ts
+  browser/
+    flow.spec.ts
+    login.spec.ts
+    register.spec.ts
+docs/
+  badges/
+  screenshots/
+  defense.md
+  demo-walkthrough.md
+  performance.md
+.env.example
+playwright.config.ts
+vercel.json
+package.json
+package-lock.json
+```
+
+## Local setup
+
+Use Node.js 22.13 or newer in the Node 22 LTS line, npm and a dedicated Supabase project. No separate Express server or local Docker stack is required.
+
+```sh
+git clone https://github.com/PriyanshuSingh10114/PrewiseDigital-FullStack.git
+cd PrewiseDigital-FullStack
+npm ci
+```
+
+### Runtime environment
+
+Create an ignored `.env.local` using the first block of [.env.example](.env.example). Use the exact application origin without a trailing slash.
+
+```dotenv
+APP_URL=http://localhost:3000
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+OPENAI_API_KEY=
+LLM_MODEL=gpt-4o
+```
+
+The publishable key is for RLS-scoped access. Keep the OpenAI key server-side. Manual entry remains available when extraction is unconfigured.
+
+### Database and Auth configuration
+
+1. In a new project's Supabase SQL Editor, run [001 — workflow](supabase/migrations/202612180001_flow.sql) once, followed by [002 — Creator registration](supabase/migrations/202612180002_creator_registration.sql). For an existing installation with 001, run only 002. Neither signup nor seeding requires a reset.
+2. Check `select public.registration_ready();` returns true. The trigger applies to new Auth accounts only. It preserves existing accounts and roles.
+3. In **Authentication → Providers**, enable email/password and allow new users when provisioning is ready. Keep email confirmation enabled. Configure mail delivery and provider rate limits for the expected volume.
+4. In **Authentication → URL Configuration**, set Site URL to the app origin and allow the exact sign-in redirect, e.g. `http://localhost:3000/login` for local development.
+5. Run `npm run dev` and open [localhost:3000](http://localhost:3000). For a production build, run `npm run build` followed by `npm start`.
+
+### Seed evaluation accounts
+
+1. On a trusted workstation create a separate ignored `.env.seed`. Use three distinct synthetic addresses and unique random passwords of at least 16 characters.
+
+   ```dotenv
+   NEXT_PUBLIC_SUPABASE_URL=
+   SUPABASE_SERVICE_ROLE_KEY=
+   CREATOR_EMAIL=
+   CREATOR_PASSWORD=
+   SECOND_EMAIL=
+   SECOND_PASSWORD=
+   REVIEWER_EMAIL=
+   REVIEWER_PASSWORD=
+   ```
+
+2. Check that the project URL matches the intended evaluation project. Run `npm run seed`. The [script](scripts/seed.mjs) creates confirmed Auth users with trusted seed markers, then inserts missing profiles. CREATOR and SECOND receive Creator access. REVIEWER receives Reviewer access.
+3. Reruns reuse matching marked accounts without changing passwords or overwriting roles. The script refuses unrelated addresses and inspects the first 1,000 users. Investigate a mismatch before proceeding.
+4. In **Authentication → Users**, check the three accounts are confirmed. In the SQL Editor verify the role mapping without displaying addresses or passwords.
+
+   ```sql
+   select u.raw_app_meta_data ->> 'requestflow_seed' as account, p.role
+   from auth.users u left join public.profiles p on p.id = u.id
+   where u.raw_app_meta_data ? 'requestflow_seed'
+   order by account;
+   ```
+
+5. Share only the three evaluation logins through a restricted assessment channel. Keep the service key, model key and environment files private. Rotate demo passwords after evaluation.
 
 ## Verification
 
-- `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` are the local CI checks. Vitest includes a fresh embedded PostgreSQL migration with simulated auth.uid(), SQL grants, state-machine parity, route checks and mocked AI. These do not demonstrate Supabase JWT behavior.
-- For hosted integration use an isolated second project. Repeat setup and point the running app at that project. Create ignored `.env.test` with APP_URL, the two NEXT_PUBLIC variables, all six account variables and ISOLATED_TEST=yes. Never include an admin key. Verify the running server and test file target the same isolated project. Run `npm run test:integration` against the running server. This creates retained synthetic rows, tests actual authenticated clients, isolation, transitions and two competing writes.
-- Run `npx playwright install chromium` and `npm run test:e2e` with the same server and file. Alternatively set BROWSER_CHANNEL=msedge for installed Edge. Login-only checks can run without credentials via `npx playwright test login.spec.ts`. Run a separate real extraction from the UI and confirm no record appears until Save draft.
-- Optional native concurrency check with PostgreSQL binaries on PATH or PG_BIN set to their directory. Run `node scripts/race.mjs` as a non-root user with port 55987 free. This initializes a temporary password-protected loopback cluster with simulated identities and uses separate psql connections. Both approve/reject and approve/cancel passed on PostgreSQL 18.4. Each produced one success, one PT409 and three total events at version 3.
-- Local verification on December 18, 2026 passed lint, strict typechecking, production build, ten Vitest tests and three Edge login layouts (360, 768 and 1440 px). See [dashboard performance](docs/performance.md) for authenticated workflow checks and before/after measurements. Production smoke tests on December 18, 2026 verified GPT-4o extraction and all five transitions with separate browser contexts. The dashboards passed horizontal overflow checks at 360, 768 and 1440 px. The separate integration suite requires an isolated test project.
+| Command | Verified result |
+| --- | --- |
+| `npm run lint` | ESLint passed |
+| `npm run typecheck` | Strict TypeScript passed |
+| `npm run test` | 14 tests passed, including both migrations in embedded PostgreSQL |
+| `npm run test:integration` | One hosted suite passed with synthetic accounts, including isolation and competing writes |
+| `npm run test:e2e` | Eight browser tests passed, including registration controls, role restrictions and the mobile lifecycle |
+| `npm run build` | Production build passed |
 
-## Release
+For hosted tests, use a dedicated synthetic project and a running build targeting that same project. Create ignored `.env.test` with `APP_URL`, the two public Supabase variables, the six evaluation account variables and `ISOLATED_TEST=yes`. Do not include admin keys. Install Chromium with `npx playwright install chromium` or set `BROWSER_CHANNEL=msedge` for installed Edge. These suites create synthetic records and retain their history.
 
-1. Review tracked files with `git status --short` and run the [local checks](#verification).
-2. Import the repository's `main` branch into Vercel using the Next.js preset and Node 22.
-3. Configure only the five runtime variables from [Quick start](#quick-start). Set `APP_URL` and the Supabase Auth Site URL to the final HTTPS origin. Redeploy after configuration changes.
-4. Keep preview and production projects separate. Never upload seed or test secrets. Share dedicated synthetic evaluation credentials privately. Anyone using a shared account can see its activity.
+Unit tests use simulated identities and mocked provider responses. The integration suite signs in using real Supabase Auth. Browser tests check login and registration at 360, 768 and 1440 px. A real verification email requires a separate controlled inbox. For independent PostgreSQL locking checks run `node scripts/race.mjs` with PostgreSQL binaries on PATH or `PG_BIN` set, and port 55987 available.
 
-Verify without platform login in a clean browser. Check health, anonymous redirect, both roles, private drafts, extraction, submission, cancellation, review, refresh, invalid transitions, direct forbidden requests and mobile layout. If origin fails, compare protocol, host and port exactly. If login fails, check confirmed users and profiles. For extraction errors check provider access, model and quota. Roll back the Vercel revision if smoke checks fail and preserve database records.
+## Deployment
 
-See the [recording checklist](docs/demo-walkthrough.md) and [interview guide](docs/defense.md). Review the employer's rules and submit verified links personally. Future improvements include cursor pagination, aggregated counts, deeper browser coverage and multi-organization isolation if needed.
+1. Connect the public repository's `main` branch to Vercel using the Next.js preset. [vercel.json](vercel.json) selects `npm run build`.
+2. Configure only the five runtime values for production. Set `APP_URL=https://prewise-digital-fullstack.vercel.app`. Never upload `.env.seed` or admin keys.
+3. Set the Supabase production Site URL to that origin. Allow `https://prewise-digital-fullstack.vercel.app/login` for email confirmation. Deploy after applying the migration and updating environment variables.
+4. Check [health](https://prewise-digital-fullstack.vercel.app/api/health), anonymous redirects, login, account isolation, extraction and workflows in clean browser contexts. Health is a liveness check. A 403 on a valid mutation may indicate an origin mismatch. A 503 on registration warrants checking the migration and Auth settings.
+
+## Design assumptions and trade-offs
+
+This is a single-organization workspace. A Reviewer sees every submitted request in it, including those later cancelled. Use synthetic data for public evaluation. There is no role switching, reopening or multi-tenant partitioning. The dashboard keeps a complete small result in memory for up to 30 seconds and rechecks stale writes on the server. Refresh discards unsaved edits. An instance-local signup throttle complements provider limits but cannot enforce a distributed quota. Future work could add centralized signup throttling, cursor pagination and tenant-level policies.
