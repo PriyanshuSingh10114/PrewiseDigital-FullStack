@@ -1,5 +1,9 @@
 # RequestFlow
 
+**[Open RequestFlow](https://prewise-digital-fullstack.vercel.app)** · [Sign in](https://prewise-digital-fullstack.vercel.app/login) · [GitHub repository](https://github.com/PriyanshuSingh10114/PrewiseDigital-FullStack)
+
+Use the evaluation credentials supplied privately. The production workspace contains synthetic QA records.
+
 **Prewise Digital · Full Stack Engineer Assignment**
 
 ![Next.js 16](docs/badges/next.svg) ![TypeScript 5.9](docs/badges/typescript.svg) ![Supabase PostgreSQL](docs/badges/supabase.svg) ![Tailwind CSS 4](docs/badges/tailwind.svg) ![OpenAI structured output](docs/badges/openai.svg)
@@ -27,10 +31,10 @@ RequestFlow helps a team track requests from draft to decision. **Creators** wri
 | Audit history and conflicting decisions | ✅ | PostgreSQL records each successful change atomically. Both [concurrency tests](scripts/race.mjs) passed locally. |
 | Local quality checks | ✅ | Lint, typecheck, production build, seven Vitest tests and three login layout checks passed. |
 | Public repository and setup guide | ✅ | [GitHub repository](https://github.com/PriyanshuSingh10114/PrewiseDigital-FullStack), commit history, setup instructions and [environment template](.env.example). |
-| Hosted Supabase verification | ❌ | Run [integration tests](tests/integration/live.test.ts) with isolated accounts and real JWTs. |
+| Hosted Supabase verification | ✅ | Production checks covered both roles, a second Creator, private drafts, forbidden writes and audit visibility. |
 | Authenticated browser walkthrough | ✅ | [Production browser checks](docs/performance.md) covered both roles, five transitions, navigation and stale edits. |
-| Live AI verification | ❌ | Confirm extraction with a real provider key and verify that nothing is saved automatically. |
-| Live deployment | ❌ | Publish the app and verify access, persistence and both roles in a clean browser. |
+| Live AI verification | ✅ | GPT-4o returned editable title and description fields. Counts stayed unchanged until Save draft. |
+| Live deployment | ✅ | [Vercel production](https://prewise-digital-fullstack.vercel.app) passed sign-in, all five transitions, dashboard counts and responsive checks. |
 | Recorded demo and submission | ❌ | Follow the [recording guide](docs/demo-walkthrough.md), verify playback and submit the links. |
 
 <details>
@@ -104,7 +108,7 @@ Extraction is an assistive interpretation of the email requirement. It sends onl
 - For hosted integration use an isolated second project. Repeat setup and point the running app at that project. Create ignored `.env.test` with APP_URL, the two NEXT_PUBLIC variables, all six account variables and ISOLATED_TEST=yes. Never include an admin key. Verify the running server and test file target the same isolated project. Run `npm run test:integration` against the running server. This creates retained synthetic rows, tests actual authenticated clients, isolation, transitions and two competing writes.
 - Run `npx playwright install chromium` and `npm run test:e2e` with the same server and file. Alternatively set BROWSER_CHANNEL=msedge for installed Edge. Login-only checks can run without credentials via `npx playwright test login.spec.ts`. Run a separate real extraction from the UI and confirm no record appears until Save draft.
 - Optional native concurrency check with PostgreSQL binaries on PATH or PG_BIN set to their directory. Run `node scripts/race.mjs` as a non-root user with port 55987 free. This initializes a temporary password-protected loopback cluster with simulated identities and uses separate psql connections. Both approve/reject and approve/cancel passed on PostgreSQL 18.4. Each produced one success, one PT409 and three total events at version 3.
-- Local verification on December 18, 2026 passed lint, strict typechecking, production build, ten Vitest tests and three Edge login layouts (360, 768 and 1440 px). See [dashboard performance](docs/performance.md) for authenticated workflow checks and before/after measurements. The full hosted integration suite, live provider and deployment smoke checks remain unverified.
+- Local verification on December 18, 2026 passed lint, strict typechecking, production build, ten Vitest tests and three Edge login layouts (360, 768 and 1440 px). See [dashboard performance](docs/performance.md) for authenticated workflow checks and before/after measurements. Production smoke tests on December 18, 2026 verified GPT-4o extraction and all five transitions with separate browser contexts. The dashboards passed horizontal overflow checks at 360, 768 and 1440 px. The separate integration suite requires an isolated test project.
 
 ## Release
 
